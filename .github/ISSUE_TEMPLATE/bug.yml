@@ -1,0 +1,31 @@
+name: Bug report
+description: Something in A6 did not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not paste API keys or zip a vault that contains unpublished work.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and Node
+      placeholder: macOS 15, Node 22
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: npx a6 serve --vault ~/Documents/A6
+  - type: textarea
+    id: doctor
+    attributes:
+      label: a6 doctor
+      description: Paste the JSON from `a6 doctor` if the vault looks wrong. Strip paths you do not want public.

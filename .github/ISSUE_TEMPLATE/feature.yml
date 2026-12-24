@@ -1,0 +1,21 @@
+name: Feature request
+description: A change that would help someone using A6 locally
+labels: [enhancement]
+body:
+  - type: textarea
+    id: who
+    attributes:
+      label: Who is this for
+      description: The person sitting at the canvas, not the implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What should happen
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What happens today
