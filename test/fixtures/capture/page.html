@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Fixture Press</title>
+  <meta name="description" content="A quiet editorial page for capture tests." />
+  <meta property="og:image" content="/hero.png" />
+  <style>
+    html, body { margin: 0; min-height: 100%; }
+    body { font-family: Georgia, serif; background: #f4efe6; color: #1a1a1a; }
+    h1 { font-family: "Iowan Old Style", Georgia, serif; font-weight: 500; margin: 48px; }
+    nav {
+      position: sticky; top: 0; height: 64px; line-height: 64px;
+      padding: 0 24px; background: #1f4d3a; color: #ffffff; font-family: Georgia, serif;
+    }
+    .wall {
+      position: fixed; z-index: 50; inset: 0;
+      background: #111111; color: #ffffff;
+      display: flex; align-items: center; justify-content: center; font-size: 32px;
+    }
+    .swatch { width: 120px; height: 120px; margin: 48px; background: #c4a574; }
+    .promo {
+      position: fixed; top: 72px; left: 0; width: 1440px; height: 48px;
+      background: #111111; color: #ffffff; line-height: 48px; padding: 0 24px;
+    }
+    figure.hero { margin: 48px; width: 960px; }
+    figure.hero img { display: block; width: 960px; height: 540px; }
+    section.paper { margin-top: 1100px; width: 800px; min-height: 420px; background: #d6e4ee; }
+    p { margin: 0 48px 24px; max-width: 640px; }
+  </style>
+</head>
+<body style="font-family: Georgia, serif; background-color: #f4efe6; color: #1a1a1a;">
+  <nav style="position: sticky; height: 64px; background-color: #1f4d3a; color: #ffffff;">Fixture Press</nav>
+  <div class="wall" style="position: fixed; z-index: 50; inset: 0; background-color: rgba(0, 0, 0, 0.92); color: #ffffff;">Accept all cookies <a href="/secret-offer">Secret wall offer</a></div>
+  <div class="promo" style="position: fixed; top: 72px; left: 0; width: 1440px; height: 48px; background-color: #111111; color: #ffffff;">Subscribe for 10% off</div>
+  <h1 style="font-family: 'Iowan Old Style', Georgia, serif;">Quiet editorial</h1>
+  <p>Independent magazines, airy type, and a lot of paper.</p>
+  <div class="swatch" data-swatch style="width: 120px; height: 120px; background-color: #c4a574;"></div>
+  <figure class="hero">
+    <img src="/hero.png" width="960" height="540" alt="A paper still life" />
+  </figure>
+  <a href="/about">About the press</a>
+  <a href="/stories/paper">Paper still life</a>
+  <a href="/stories/paper#comments">Paper still life again</a>
+  <a href="https://other.example/ad">Buy a chair</a>
+  <a href="mailto:hi@fixture.test">Email the press</a>
+  <a href="javascript:void(0)">Run a script</a>
+  <a href="#top">Back to top</a>
+  <a href="/empty"></a>
+  <section class="paper" id="paper">
+    <h2>Paper stock</h2>
+    <p>A warm sheet, photographed flat.</p>
+    <a href="/paper">Paper stock</a>
+  </section>
+</body>
+</html>

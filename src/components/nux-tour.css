@@ -1,0 +1,245 @@
+/*
+ * First-run Welcome board NUX tour coachmark.
+ * Paper, ink, and action-yellow step indicator. Token-only values (src/styles/tokens.css).
+ */
+
+.nux-tour {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 900;
+  --nux-tx: 0px;
+  width: 312px;
+  max-width: calc(100vw - var(--space-8));
+  background: var(--surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-modal);
+  padding: var(--space-4);
+  font-family: var(--font-ui);
+  transform: translateX(var(--nux-tx, 0px));
+  animation: nux-tour-in var(--duration-normal) var(--ease-standard);
+  transition:
+    left var(--duration-normal) var(--ease-standard),
+    top var(--duration-normal) var(--ease-standard),
+    right var(--duration-normal) var(--ease-standard),
+    bottom var(--duration-normal) var(--ease-standard);
+}
+
+@keyframes nux-tour-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--nux-tx, 0px), 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(var(--nux-tx, 0px), 0);
+  }
+}
+
+.nux-tour--beside-sidebar {
+  left: calc(var(--persistent-sidebar-width, 220px) + var(--space-4));
+  top: calc(var(--app-chrome-height) + var(--space-5));
+}
+
+@media (max-width: 700px) {
+  .nux-tour--beside-sidebar {
+    left: clamp(
+      var(--space-4),
+      calc(100vw - 312px - var(--space-4)),
+      calc(var(--persistent-sidebar-width, 220px) + var(--space-4))
+    );
+  }
+}
+
+.nux-tour--center-left {
+  left: var(--space-6);
+  bottom: calc(var(--toolbar-h) + var(--space-8));
+}
+
+.nux-tour--above-toolbar {
+  left: 50%;
+  bottom: calc(var(--toolbar-h) + var(--space-8) + var(--space-2));
+  --nux-tx: -50%;
+  width: 360px;
+}
+
+.nux-tour--bottom-left {
+  left: var(--space-6);
+  bottom: calc(var(--toolbar-h) + var(--space-8));
+}
+
+.nux-tour--center-right {
+  right: var(--space-6);
+  top: calc(var(--app-chrome-height) + var(--space-5));
+}
+
+.nux-tour__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.nux-tour__eyebrow {
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--link);
+}
+
+.nux-tour__skip {
+  border: 0;
+  background: transparent;
+  padding: var(--space-1);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: color var(--transition-fast), background var(--transition-fast);
+}
+
+.nux-tour__skip:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.nux-tour__skip:focus-visible,
+.nux-tour__btn:focus-visible,
+.nux-tour__dot:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.nux-tour__title {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-content);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: var(--weight-regular);
+  color: var(--text-primary);
+}
+
+.nux-tour__body {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-ui);
+  line-height: var(--leading-sm);
+  color: var(--text-secondary);
+}
+
+.nux-tour__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.nux-tour__dots {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.nux-tour__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 24px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  cursor: pointer;
+}
+
+.nux-tour__dot::before {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  transition: width var(--transition-fast), background var(--transition-fast);
+}
+
+.nux-tour__dot:hover::before {
+  background: var(--text-secondary);
+}
+
+.nux-tour__dot--active::before,
+.nux-tour__dot--active:hover::before {
+  width: 16px;
+  background: var(--text-primary);
+}
+
+.nux-tour__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.nux-tour__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--control-h-compact);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.nux-tour__btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.nux-tour__btn--primary {
+  border-color: var(--surface-inverse);
+  background: var(--surface-inverse);
+  color: var(--text-inverse);
+}
+
+.nux-tour__btn--primary:hover {
+  border-color: var(--text-primary);
+  background: var(--text-primary);
+}
+
+/* Subtle spotlight cues on the active surface during the tour */
+body[data-nux-step="sidebar"] .persistent-sidebar {
+  box-shadow: var(--focus-ring), var(--shadow-lg);
+}
+
+body[data-nux-step="toolbar"] .nce-toolbar {
+  box-shadow: var(--focus-ring), var(--shadow-lg);
+}
+
+body[data-nux-step="notes"] .notes-pane {
+  box-shadow: var(--focus-ring), var(--shadow-lg);
+}
+
+body[data-nux-step="em-connect"] .em-panel {
+  box-shadow: var(--focus-ring), var(--shadow-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nux-tour,
+  .nux-tour__skip,
+  .nux-tour__dot,
+  .nux-tour__dot::before,
+  .nux-tour__btn {
+    animation: none;
+    transition: none;
+  }
+}

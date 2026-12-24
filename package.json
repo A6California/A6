@@ -1,0 +1,126 @@
+{
+  "name": "a6",
+  "version": "0.1.0",
+  "description": "Local-first A6 canvas and Em — files-authoritative vault, no account",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "desktop/main.js",
+  "bin": {
+    "a6": "./bin/a6.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/A6California/A6.git"
+  },
+  "homepage": "https://github.com/A6California/A6#readme",
+  "bugs": {
+    "url": "https://github.com/A6California/A6/issues"
+  },
+  "keywords": [
+    "canvas",
+    "whiteboard",
+    "local-first",
+    "ai",
+    "em"
+  ],
+  "files": [
+    "bin",
+    "desktop",
+    "src",
+    "server",
+    "shared",
+    "routes",
+    "index.html",
+    "public",
+    "vite.config.js",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md"
+  ],
+  "a6": {
+    "updateRepo": "A6California/A6-releases"
+  },
+  "engines": {
+    "node": ">=22 <25"
+  },
+  "scripts": {
+    "dev": "node bin/a6.js serve",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:jobs": "vitest run -c vitest.jobs.config.js",
+    "test:contract": "vitest run src/runtime/contract",
+    "test:contract:live": "vitest run src/runtime/contract/contract.live.test.js",
+    "test:watch": "vitest",
+    "verify": "node scripts/verify.mjs",
+    "test:playwright": "playwright test",
+    "test:canvas-bench": "node scripts/run-canvas-bench.mjs",
+    "check:env": "node scripts/check-env-vars.mjs",
+    "check:llm-providers": "node scripts/check-llm-providers.mjs",
+    "check:health": "node scripts/check-health.mjs",
+    "check:layers": "node scripts/check-layers.mjs",
+    "check:doors": "node scripts/check-board-doors.mjs",
+    "check:skills": "node scripts/sync-skill-registry.mjs --check",
+    "skills:sync": "node scripts/sync-skill-registry.mjs",
+    "check:agentic": "vitest run server/agent-v2/loop.test.js server/agent-v2/museV2ThinkingPolicy.test.js server/agent-v2/skills/skillArgsValidation.test.js server/agent-v2/tools/toolArgsValidation.test.js server/agent-v2/initiativeCap.test.js server/agent-v2/tools/mindMap.test.js server/agent-v2/canvas-program/compile.test.js server/agent-v2/tools/executeCanvasProgram.test.js src/canvas-engine/core/history.test.js server/agent-v2/memory/boardGlance.test.js server/agent-v2/tools/index.test.js",
+    "eval": "vitest run server/agent-v2/loop.test.js test/muse-runtime.test.js test/em-image-read.test.js test/em-image-read.live.test.js test/dictation-cleanup.test.js test/dictation-cleanup.live.test.js server/agent-v2/capabilities/citationSupport.test.js test/research-attribution.live.test.js",
+    "a6": "node bin/a6.js",
+    "desktop": "electron desktop/main.js",
+    "desktop:pack": "npm run desktop:icons && VITE_A6_PACKAGED=1 vite build && npm run desktop:pack:prebuilt --",
+    "desktop:pack:prebuilt": "electron-builder --mac --arm64 --config desktop/electron-builder.yml --publish never",
+    "desktop:pack:signed": "bash scripts/build-signed-mac.sh",
+    "desktop:icons": "bash scripts/build-mac-icon.sh"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@openrouter/sdk": "^1.2.106",
+    "@radix-ui/react-tooltip": "^1.2.8",
+    "@tiptap/core": "^3.11.1",
+    "@tiptap/extension-color": "^3.11.1",
+    "@tiptap/extension-highlight": "^3.22.3",
+    "@tiptap/extension-placeholder": "^3.11.1",
+    "@tiptap/extension-task-item": "^3.11.1",
+    "@tiptap/extension-task-list": "^3.11.1",
+    "@tiptap/extension-text-style": "^3.11.1",
+    "@tiptap/extension-underline": "^3.11.1",
+    "@tiptap/react": "^3.11.1",
+    "@tiptap/starter-kit": "^3.11.1",
+    "better-sqlite3": "^13.2.0",
+    "heic2any": "^0.0.4",
+    "html2canvas": "^1.4.1",
+    "jpeg-js": "^0.4.4",
+    "just-bash": "3.6.0",
+    "lucide-react": "^1.47.0",
+    "modern-screenshot": "^4.7.0",
+    "pdfjs-dist": "^6.5.438",
+    "perfect-freehand": "^1.2.3",
+    "playwright-core": "1.63.0",
+    "pngjs": "^7.0.0",
+    "polybooljs": "1.2.2",
+    "prop-types": "^15.8.1",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.9.6",
+    "remark-gfm": "^4.0.1",
+    "sherpa-onnx-node": "^1.13.8",
+    "zod": "^4.5.4",
+    "zustand": "^5.0.12"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@vitejs/plugin-react": "^5.1.1",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.15.3",
+    "eslint": "^9.39.5",
+    "jsdom": "^26.1.0",
+    "vite": "^7.2.4",
+    "vitest": "^3.2.4"
+  },
+  "overrides": {
+    "guarded-fetch": {
+      "undici": "^7.30.2"
+    }
+  }
+}

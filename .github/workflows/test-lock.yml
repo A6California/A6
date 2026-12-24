@@ -1,0 +1,35 @@
+name: test-lock
+
+# A pull request that changes an existing browser test together with product
+# code must say "Tests: changed — <why>" in its body. Its own workflow so that
+# editing the PR body re-runs this check alone, not the whole of ci.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-lock-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  lock:
+    # Drafts skip it, like ci; marking the PR ready runs it (docs/CI.md).
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Changed browser tests say why (scripts/check-test-lock.mjs)
+        env:
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node --test scripts/check-test-lock.test.mjs
+          node scripts/check-test-lock.mjs --base "$EVENT_BASE_SHA" --head "$GITHUB_SHA"

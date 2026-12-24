@@ -1,0 +1,77 @@
+/**
+ * Custom scroll rail for text documents — native OS scrollbars are often invisible
+ * (macOS overlay) until scroll; this rail is always visible when content overflows.
+ */
+.document-scroll-chrome {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  /* JS reads this for thumb/rail geometry (keep in sync with .document-scroll-chrome__rail inset) */
+  --doc-scroll-rail-inset-y: 14px;
+  /* Keep the pointer target inset from the card edge. */
+  --doc-scroll-rail-inset-x: 8px;
+}
+
+.document-scroll-chrome__scroll {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* Stack below rail so hit-testing is stable (Safari: avoids cursor fighting at the gutter) */
+  z-index: 0;
+  /* Hide native scrollbar; custom rail handles visuals */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.document-scroll-chrome__scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.document-scroll-chrome__rail {
+  position: absolute;
+  top: var(--doc-scroll-rail-inset-y);
+  bottom: var(--doc-scroll-rail-inset-y);
+  right: var(--doc-scroll-rail-inset-x);
+  /* Keep the 12px pointer target around the shared slim thumb. */
+  width: 12px;
+  min-width: 12px;
+  /* Above scroll layer (z-index 0) so the full strip wins hit-testing */
+  z-index: 1;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  /* Wheel is forwarded in JS so scrolling still works over the rail */
+  pointer-events: auto;
+  touch-action: none;
+  /* The whole target remains interactive, including the transparent edges. */
+  cursor: grab;
+}
+
+.document-scroll-chrome__rail:active {
+  cursor: grabbing;
+}
+
+.document-scroll-chrome__thumb {
+  position: absolute;
+  left: calc(50% - var(--scrollbar-thumb-size) / 2);
+  width: var(--scrollbar-thumb-size);
+  right: auto;
+  /* Must match THUMB_MIN_H (28) in DocumentScrollChrome.jsx */
+  min-height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--scrollbar-thumb);
+  box-sizing: border-box;
+}
+
+.document-scroll-chrome__rail:hover .document-scroll-chrome__thumb {
+  background: var(--scrollbar-thumb-hover);
+}
+
+.document-scroll-chrome__rail:active .document-scroll-chrome__thumb {
+  cursor: grabbing;
+  background: var(--scrollbar-thumb-active);
+}

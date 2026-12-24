@@ -1,0 +1,247 @@
+{
+  "format": 1,
+  "id": "giant-numerals",
+  "name": "Giant Numerals",
+  "about": "A playful magazine contents page where huge overlapping translucent numerals run down the left edge and a clean sans list with circular photo thumbnails sits beside them, suited to lifestyle, design and culture editorial.",
+  "confidence": "medium",
+  "sources": [],
+  "page": {
+    "orientation": "portrait",
+    "aspect": "3:4",
+    "series": false
+  },
+  "palette": {
+    "paper": "#FFFFFF",
+    "ink": "#1A1A1A",
+    "muted": "#8A8A8A",
+    "surface": "#F2F2F2",
+    "rule": "#C8C8C8",
+    "accents": [
+      "#F5C800",
+      "#00AEEF",
+      "#EE4B5A",
+      "#B5B5B5"
+    ]
+  },
+  "type": {
+    "display": {
+      "family": "sans",
+      "character": "geometric sans numerals at enormous size, rounded bowls, set in translucent colour so they overlap and mix",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": 0,
+      "scale": 8,
+      "italic": false,
+      "tone": "accent"
+    },
+    "heading": {
+      "family": "sans",
+      "character": "bold geometric sans, tight and friendly",
+      "weight": 700,
+      "case": "title",
+      "tracking": -0.01,
+      "scale": 1.9,
+      "italic": false,
+      "tone": "ink"
+    },
+    "body": {
+      "family": "sans",
+      "character": "small neutral geometric sans, short descriptive blurbs",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": 0,
+      "scale": 1,
+      "italic": false,
+      "tone": "ink"
+    },
+    "label": {
+      "family": "sans",
+      "character": "small page reference under each heading, light weight; credits in tiny bold and regular type",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": 0,
+      "scale": 0.9,
+      "italic": false,
+      "tone": "muted"
+    },
+    "emphasis": {
+      "family": "sans",
+      "character": "bold inline lead-in for the teaser line",
+      "weight": 700,
+      "case": "sentence",
+      "tracking": 0,
+      "scale": 1.1,
+      "italic": false,
+      "tone": "ink"
+    }
+  },
+  "grid": {
+    "columns": 3,
+    "margin": 0.04,
+    "gutter": 0.02,
+    "align": "left"
+  },
+  "spacing": {
+    "density": "balanced",
+    "unit": 0.02
+  },
+  "hierarchy": [
+    "giant numerals",
+    "entry heading",
+    "page reference",
+    "blurb",
+    "circular thumbnail",
+    "credits column",
+    "footer"
+  ],
+  "line": {
+    "weight": "hairline",
+    "character": "clean",
+    "corners": "mixed"
+  },
+  "motifs": [
+    {
+      "id": "giant-numerals",
+      "role": "decorative section numerals",
+      "description": "Oversized digits stacked down the left edge in yellow, grey, cyan, grey and red, each overlapping the next with multiply-style transparency",
+      "position": "left",
+      "repeats": true
+    },
+    {
+      "id": "arrow",
+      "role": "entry pointer",
+      "description": "Thin coloured arrow pointing from the numerals to each heading",
+      "position": "left of each heading",
+      "repeats": true
+    },
+    {
+      "id": "circle-thumb",
+      "role": "photo thumbnail",
+      "description": "Round-cropped colourful interior photo to the right of each entry",
+      "position": "centre-right",
+      "repeats": true
+    },
+    {
+      "id": "entry-rule",
+      "role": "divider",
+      "description": "Thin grey horizontal rule separating entries",
+      "position": "between entries",
+      "repeats": true
+    },
+    {
+      "id": "column-bar",
+      "role": "vertical divider",
+      "description": "Heavy black vertical bar separating the contents from the credits sidebar",
+      "position": "right",
+      "repeats": false
+    },
+    {
+      "id": "footer",
+      "role": "running footer",
+      "description": "Page number with a small bold wordmark and issue line",
+      "position": "bottom-left",
+      "repeats": true
+    }
+  ],
+  "diagrams": {
+    "preferred": [
+      "list",
+      "none"
+    ],
+    "look": "No diagrams; a simple stacked contents list with hairline rules."
+  },
+  "imagery": "photo",
+  "illustration": {
+    "use": false,
+    "brief": "",
+    "palette": [],
+    "size": "spot"
+  },
+  "variation": "Each numeral takes a different bright accent colour, and thumbnails vary between circle crops and a cut-out object.",
+  "avoid": [
+    "serif display type",
+    "muted or pastel numerals",
+    "square photo crops for thumbnails",
+    "heavy borders around entries",
+    "dense decorative ornament",
+    "numerals set small"
+  ],
+  "notes": [],
+  "structure": {
+    "type": "row",
+    "gap": "m",
+    "children": [
+      {
+        "type": "stack",
+        "grow": 1,
+        "gap": "s",
+        "children": [
+          {
+            "type": "row",
+            "repeat": 5,
+            "gap": "m",
+            "align": "center",
+            "children": [
+              {
+                "type": "shape",
+                "shape": "rectangle",
+                "aspect": 0.5,
+                "fill": "accent"
+              },
+              {
+                "type": "stack",
+                "grow": 1,
+                "gap": "xs",
+                "children": [
+                  {
+                    "type": "text",
+                    "role": "heading",
+                    "text": "Entry title, 2-4 words"
+                  },
+                  {
+                    "type": "text",
+                    "role": "label",
+                    "text": "p.62"
+                  },
+                  {
+                    "type": "text",
+                    "role": "body",
+                    "text": "Short blurb of about 15 words describing the section."
+                  }
+                ]
+              },
+              {
+                "type": "shape",
+                "shape": "ellipse",
+                "aspect": 1,
+                "fill": "surface"
+              }
+            ]
+          },
+          {
+            "type": "rule"
+          }
+        ]
+      },
+      {
+        "type": "stack",
+        "gap": "s",
+        "children": [
+          {
+            "type": "text",
+            "role": "heading",
+            "text": "Credits heading"
+          },
+          {
+            "type": "rule"
+          },
+          {
+            "type": "text",
+            "role": "caption",
+            "text": "Small-print staff credits list, many lines"
+          }
+        ]
+      }
+    ]
+  }
+}

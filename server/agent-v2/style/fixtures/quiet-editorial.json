@@ -1,0 +1,192 @@
+{
+  "format": 1,
+  "id": "quiet-editorial",
+  "name": "Quiet Editorial",
+  "about": "A calm, warm-paper carousel style that pairs a large high-contrast serif headline with typewriter-like mono body text and fine-line UI-window diagrams. It suits educational self-improvement and productivity posts that need to feel considered and premium.",
+  "confidence": "high",
+  "sources": [
+    {
+      "label": "1cf53eec-image.jpg"
+    },
+    {
+      "label": "5a32905d-image.jpg"
+    },
+    {
+      "label": "6c878ab5f3b1e48fa7786303c7f1bce6.jpg"
+    },
+    {
+      "label": "6e3f9a885faaba161c190b65e3acc322.jpg"
+    },
+    {
+      "label": "7686d03f-image.jpg"
+    },
+    {
+      "label": "7722db9c-image.jpg"
+    },
+    {
+      "label": "8ed5fc72341fc0473b6d04054954f2da.jpg"
+    },
+    {
+      "label": "b578e8be-image.jpg"
+    }
+  ],
+  "page": {
+    "orientation": "portrait",
+    "aspect": "4:5",
+    "series": true
+  },
+  "palette": {
+    "paper": "#EDE7E2",
+    "ink": "#141211",
+    "muted": "#6B6560",
+    "surface": "#DDD6CF",
+    "rule": "#2A2623",
+    "accents": [
+      "#CFC7C0"
+    ]
+  },
+  "type": {
+    "display": {
+      "family": "serif",
+      "character": "high-contrast Didone-leaning transitional serif, tight and elegant",
+      "weight": 400,
+      "case": "title",
+      "tracking": "tight",
+      "scale": 4.2,
+      "italic": false
+    },
+    "heading": {
+      "family": "mono",
+      "character": "light typewriter-style monospace in uppercase for section labels",
+      "weight": 400,
+      "case": "upper",
+      "tracking": "wide",
+      "scale": 1.2,
+      "italic": false
+    },
+    "body": {
+      "family": "mono",
+      "character": "light humanist monospace, typewriter feel, generous letterspacing",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": "normal",
+      "scale": 1,
+      "italic": false
+    },
+    "label": {
+      "family": "mono",
+      "character": "small monospace or small serif captions inside diagrams, uppercase for node titles",
+      "weight": 400,
+      "case": "upper",
+      "tracking": "wide",
+      "scale": 0.7,
+      "italic": false
+    },
+    "emphasis": {
+      "family": "serif",
+      "character": "italic transitional serif used for key phrases and taglines, with bold mono for inline keywords",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": "tight",
+      "scale": 1.4,
+      "italic": true
+    }
+  },
+  "grid": {
+    "columns": 1,
+    "margin": 0.09,
+    "gutter": 0.03,
+    "align": "left"
+  },
+  "spacing": {
+    "density": "balanced",
+    "unit": 0.025
+  },
+  "hierarchy": [
+    "page-counter",
+    "title",
+    "diagram",
+    "lede",
+    "emphasis",
+    "section-label",
+    "bullet-list",
+    "useful-for",
+    "swipe-hint",
+    "footer-wordmark"
+  ],
+  "line": {
+    "weight": "hairline",
+    "character": "clean",
+    "corners": "rounded"
+  },
+  "motifs": [
+    {
+      "id": "page-counter",
+      "role": "page counter",
+      "description": "small rounded-rectangle outline holding a mono fraction such as 03/08",
+      "position": "top-right",
+      "repeats": true
+    },
+    {
+      "id": "window-frame",
+      "role": "diagram container",
+      "description": "thin-outlined rounded rectangle, sometimes with a browser-style bar and three small dots at the top left, holding the diagram",
+      "position": "center",
+      "repeats": true
+    },
+    {
+      "id": "short-rule",
+      "role": "divider",
+      "description": "short hairline rule under the title or between text blocks",
+      "position": "left, below title",
+      "repeats": true
+    },
+    {
+      "id": "swipe-hint",
+      "role": "navigation hint",
+      "description": "small mono 'Swipe' with a thin arrow",
+      "position": "bottom-right",
+      "repeats": true
+    },
+    {
+      "id": "footer-wordmark",
+      "role": "footer wordmark",
+      "description": "centered spaced-caps serif wordmark with a tiny mono tagline beneath",
+      "position": "bottom-center",
+      "repeats": true
+    }
+  ],
+  "diagrams": {
+    "preferred": [
+      "flow",
+      "pyramid",
+      "steps",
+      "columns",
+      "comparison",
+      "tree"
+    ],
+    "look": "Monoline black outline diagrams inside a rounded window frame. Nodes are rounded boxes with tiny mono or serif labels, thin connectors and arrows, and small line icons. Fills are a faint warm-grey tint used only to mark one focal element."
+  },
+  "imagery": "mixed",
+  "illustration": {
+    "use": true,
+    "brief": "Thin monoline icons (dumbbell, armchair, mountain, gauge, magnifier, globe) in black on warm paper, plus occasional desaturated monochrome photos of notebooks, index cards and pens with handwritten notes, softly lit.",
+    "palette": [
+      "#141211",
+      "#EDE7E2",
+      "#DDD6CF"
+    ],
+    "size": "spot"
+  },
+  "variation": "The headline, diagram type and icons change on each page. The structure holds: counter, title, framed diagram or photo, lede with italic emphasis, 'How to use it' bullets, 'Useful for' line, then footer. The cover or closing page swaps the diagram for a large headline and a call-",
+  "avoid": [
+    "saturated or bright colours",
+    "heavy fills or drop shadows",
+    "sans-serif display headlines",
+    "ornamental decoration",
+    "centered body text",
+    "thick strokes",
+    "cluttered layouts"
+  ],
+  "notes": []
+}

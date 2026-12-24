@@ -1,0 +1,25 @@
+/* An outside agent's "Apply these changes?" card, centered over the visible canvas, above notices. */
+
+.mcp-approval {
+  box-sizing: border-box;
+  position: fixed;
+  left: 50%;
+  top: calc(var(--app-chrome-height, 44px) + var(--space-3, 12px));
+  transform: translateX(-50%);
+  z-index: 90;
+  max-width: min(360px, calc(100vw - var(--space-6, 24px)));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.mcp-approval__who {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+}

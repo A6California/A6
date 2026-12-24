@@ -1,0 +1,152 @@
+{
+  "format": 1,
+  "id": "mint-invitation-card",
+  "name": "Mint Invitation Card",
+  "about": "A friendly, polite invitation layout: a pale mint field, large black serif copy and small hand-drawn spot illustrations. It suits boutique event invites, retail announcements and a lifestyle-magazine tone.",
+  "confidence": "medium",
+  "sources": [],
+  "page": {
+    "orientation": "portrait",
+    "aspect": "5:7",
+    "series": false
+  },
+  "palette": {
+    "paper": "#CFE8DA",
+    "ink": "#111111",
+    "muted": "#4A5A52",
+    "surface": "#DDEFE3",
+    "rule": "#111111",
+    "accents": [
+      "#E8604A",
+      "#FFFFFF"
+    ]
+  },
+  "type": {
+    "display": {
+      "family": "serif",
+      "character": "sturdy bookish serif, like a Plantin or Times-style text face, set large and left-aligned",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": "normal",
+      "scale": 2.6,
+      "italic": false
+    },
+    "heading": {
+      "family": "serif",
+      "character": "same bookish serif at medium size",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": "normal",
+      "scale": 1.6,
+      "italic": false
+    },
+    "body": {
+      "family": "serif",
+      "character": "small book serif for the details block",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": "normal",
+      "scale": 1,
+      "italic": false
+    },
+    "label": {
+      "family": "serif",
+      "character": "tiny uppercase serif labels in coral, preceded by a bullet",
+      "weight": 400,
+      "case": "upper",
+      "tracking": "wide",
+      "scale": 0.6,
+      "italic": false
+    },
+    "emphasis": {
+      "family": "serif",
+      "character": "small italic caption lettering inside the illustrations",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": "normal",
+      "scale": 0.7,
+      "italic": true
+    }
+  },
+  "grid": {
+    "columns": 2,
+    "margin": 0.07,
+    "gutter": 0.04,
+    "align": "left"
+  },
+  "spacing": {
+    "density": "airy",
+    "unit": 0.025
+  },
+  "hierarchy": [
+    "logo-mark",
+    "invitation-label",
+    "large-invitation-text",
+    "spot-illustration",
+    "details-list",
+    "opening-hours",
+    "contact-footer"
+  ],
+  "line": {
+    "weight": "hairline",
+    "character": "sketchy",
+    "corners": "rounded"
+  },
+  "motifs": [
+    {
+      "id": "logo-mark",
+      "role": "brand mark",
+      "description": "small black circle or roundel with a white monogram, placed at the top-left corner",
+      "position": "top-left",
+      "repeats": true
+    },
+    {
+      "id": "bullet-labels",
+      "role": "detail labels",
+      "description": "a black bullet followed by a tiny coral uppercase label (date, time, venue), with the value in black below",
+      "position": "bottom-right",
+      "repeats": true
+    },
+    {
+      "id": "spot-illustrations",
+      "role": "decorative spot art",
+      "description": "small black-and-white ink drawings, such as a dog with a shopping cart and a bird with a bottle, each with a short italic caption",
+      "position": "scattered, lower half",
+      "repeats": true
+    },
+    {
+      "id": "invitation-tag",
+      "role": "category label",
+      "description": "tiny coral uppercase label above the main text",
+      "position": "top-left",
+      "repeats": false
+    }
+  ],
+  "diagrams": {
+    "preferred": [
+      "list"
+    ],
+    "look": "no true diagrams; information is a bullet-led stacked list of label and value pairs"
+  },
+  "imagery": "illustration",
+  "illustration": {
+    "use": true,
+    "brief": "Whimsical black ink line drawings with a little white fill and spot hatching, in a vintage editorial cartoon style. Anthropomorphic animals and everyday objects such as a dog with a shopping cart, a wine bottle and glass, and a bird. Each has a tiny italic hand-lettered caption. ",
+    "palette": [
+      "#111111",
+      "#FFFFFF",
+      "#CFE8DA"
+    ],
+    "size": "spot"
+  },
+  "avoid": [
+    "photography",
+    "heavy borders or boxes",
+    "bright multi-colour palettes",
+    "decorative or script display fonts",
+    "centred layouts",
+    "gradients and shadows",
+    "crowded text"
+  ],
+  "notes": []
+}

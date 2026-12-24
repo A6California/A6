@@ -1,0 +1,164 @@
+{
+  "format": 1,
+  "id": "giant-numeral-contents",
+  "name": "Giant Numeral Contents",
+  "about": "A playful, colorful magazine contents page where oversized overlapping translucent numerals run down the left edge beside a tidy list of entries with circular photo thumbnails, suited to lifestyle, design and travel editorial.",
+  "confidence": "medium",
+  "sources": [],
+  "page": {
+    "orientation": "portrait",
+    "aspect": "4:5",
+    "series": true
+  },
+  "palette": {
+    "paper": "#FFFFFF",
+    "ink": "#1A1A1A",
+    "muted": "#8A8A8A",
+    "surface": "#F4F4F2",
+    "rule": "#C9C9C9",
+    "accents": [
+      "#F5C800",
+      "#00AEEF",
+      "#E8473F",
+      "#B5B5B5"
+    ]
+  },
+  "type": {
+    "display": {
+      "family": "sans",
+      "character": "huge geometric sans numerals, translucent and overlapping (multiply effect)",
+      "weight": 400,
+      "case": "title",
+      "tracking": "normal",
+      "scale": 8,
+      "italic": false
+    },
+    "heading": {
+      "family": "sans",
+      "character": "bold geometric sans with round bowls",
+      "weight": 700,
+      "case": "title",
+      "tracking": "normal",
+      "scale": 1.9,
+      "italic": false
+    },
+    "body": {
+      "family": "sans",
+      "character": "small humanist grotesque, mid-gray-black",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": "normal",
+      "scale": 1,
+      "italic": false
+    },
+    "label": {
+      "family": "sans",
+      "character": "small bold sans for page numbers and credits, tiny caps in the credits column",
+      "weight": 600,
+      "case": "title",
+      "tracking": "normal",
+      "scale": 0.8,
+      "italic": false
+    },
+    "emphasis": {
+      "family": "sans",
+      "character": "bold sans lead-in for the bonus item",
+      "weight": 700,
+      "case": "title",
+      "tracking": "normal",
+      "scale": 1.1,
+      "italic": false
+    }
+  },
+  "grid": {
+    "columns": 3,
+    "margin": 0.05,
+    "gutter": 0.03,
+    "align": "left"
+  },
+  "spacing": {
+    "density": "balanced",
+    "unit": 0.02
+  },
+  "hierarchy": [
+    "giant numerals",
+    "entry title",
+    "page reference",
+    "circular photo",
+    "description",
+    "hairline divider",
+    "credits column",
+    "footer"
+  ],
+  "line": {
+    "weight": "hairline",
+    "character": "clean",
+    "corners": "mixed"
+  },
+  "motifs": [
+    {
+      "id": "giant-numerals",
+      "role": "page-number backdrop",
+      "description": "Oversized overlapping translucent numerals in yellow, gray, cyan and red, running vertically down the left edge and bleeding off the page",
+      "position": "left",
+      "repeats": true
+    },
+    {
+      "id": "arrow-pointer",
+      "role": "entry pointer",
+      "description": "Thin colored arrow to the left of each entry title, linking the title to the numeral",
+      "position": "left of entries",
+      "repeats": true
+    },
+    {
+      "id": "circle-thumbnail",
+      "role": "entry image",
+      "description": "Round-cropped photo with thin white border, aligned to the right of each entry",
+      "position": "right of entries",
+      "repeats": true
+    },
+    {
+      "id": "hairline-divider",
+      "role": "entry separator",
+      "description": "Thin gray horizontal rule between entries",
+      "position": "between entries",
+      "repeats": true
+    },
+    {
+      "id": "vertical-rule",
+      "role": "column divider",
+      "description": "Thick black vertical bar separating the contents from the credits column",
+      "position": "right third",
+      "repeats": true
+    },
+    {
+      "id": "footer-line",
+      "role": "running footer",
+      "description": "Page number, publication name in small caps and issue date along the bottom",
+      "position": "bottom-left",
+      "repeats": true
+    }
+  ],
+  "diagrams": {
+    "preferred": [
+      "list"
+    ],
+    "look": "Plain stacked lists with small page numbers aligned in a column; no drawn diagrams."
+  },
+  "imagery": "photo",
+  "illustration": {
+    "use": false,
+    "brief": "",
+    "palette": [],
+    "size": "spot"
+  },
+  "avoid": [
+    "serif body text",
+    "muted or monochrome palettes",
+    "rectangular photo crops for thumbnails",
+    "heavy borders or boxes around entries",
+    "small timid page numerals",
+    "dense ornamentation"
+  ],
+  "notes": []
+}

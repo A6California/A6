@@ -1,0 +1,59 @@
+appId: app.a6.desktop
+productName: A6
+copyright: Apache-2.0
+asar: true
+npmRebuild: true
+directories:
+  output: release
+  buildResources: desktop
+files:
+  - desktop/main.js
+  - desktop/preload.cjs
+  - dist/**/*
+  - src/**/*
+  - server/**/*
+  - shared/**/*
+  - routes/**/*
+  - bin/a6.js
+  - package.json
+  - LICENSE
+  - NOTICE
+  - THIRD_PARTY_NOTICES.md
+  - '!**/*.test.js'
+  - '!**/test/**'
+  - '!**/*.sqlite*'
+  - '!dist/**/*.map'
+  - '!src/canvas-engine/bench/**'
+  - '!src/runtime/jev-watch.js'
+  - '!**/node-liblzma/**'
+asarUnpack:
+  - '**/*.node'
+  - '**/better-sqlite3/**'
+  # The speech addon loads its dylibs from beside sherpa-onnx.node.
+  - '**/sherpa-onnx-*/**'
+extraMetadata:
+  main: desktop/main.js
+afterPack: desktop/after-pack.cjs
+mac:
+  category: public.app-category.productivity
+  icon: desktop/icon.icns
+  extendInfo:
+    NSMicrophoneUsageDescription: A6 uses the microphone for on-device dictation (never uploaded) and, when you opt in to Voice mode in Settings → Beta features, live conversations with Em sent directly to OpenAI using your API key.
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  target:
+    - target: zip
+      arch:
+        - arm64
+    - target: dmg
+      arch:
+        - arm64
+dmg:
+  icon: desktop/icon.icns
+  title: A6
+  sign: false
+win:
+  target: []
+linux:
+  target: []

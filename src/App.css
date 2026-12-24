@@ -1,0 +1,223 @@
+/* App-wide rules: page ground, toasts, tooltips. Tokens live in src/styles/tokens.css. */
+
+html, body { overscroll-behavior: none; }
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  background: var(--surface-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+}
+
+::selection {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+}
+
+.canvas-view {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.nce-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ── Notices ────────────────────────────────────────────────────────────
+   Every temporary message (toasts, canvas banners) lives in one stack,
+   top-center of the visible canvas just under the chrome row, in one style,
+   and every notice can be dismissed. ToastContext measures the canvas and
+   sets left / top / max-width inline; these are the no-canvas fallbacks. */
+.a6-notices {
+  position: fixed;
+  top: calc(var(--app-chrome-height) + var(--space-2));
+  left: 50%;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: min(560px, calc(100vw - var(--space-8)));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+/* Banner slot: its children join the stack's column (and its gap) directly. */
+.a6-notices__banners { display: contents; }
+
+.a6-notice {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 6px 6px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-banner);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-regular);
+  pointer-events: auto;
+  animation: a6-notice-in var(--duration-fast) var(--ease-standard);
+}
+.a6-notice--warn {
+  border-color: var(--status-warn-border);
+  background: var(--status-warn-bg);
+  color: var(--status-warn);
+}
+.a6-notice--error {
+  border-color: var(--status-error-border);
+  background: var(--status-error-bg);
+  color: var(--status-error);
+}
+
+/* Success, warn and error carry a 6px status dot; info stays plain. */
+.a6-notice__dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.a6-notice--success .a6-notice__dot { background: var(--status-ok); }
+
+/* Title then message on one line; overflow ends in an ellipsis. */
+.a6-notice__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.a6-notice__title { font-weight: var(--weight-medium); }
+.a6-notice__message {
+  margin-left: var(--label-gap);
+  color: var(--text-secondary);
+}
+
+.a6-notice__action {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  height: var(--control-sm);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: 1;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+/* The next step: a neutral ink pill (yellow stays reserved for key Em actions). */
+.a6-notice__action--primary {
+  background: var(--surface-inverse);
+  color: var(--text-inverse);
+}
+.a6-notice__action--primary:hover { background: var(--text-primary); }
+/* Banner actions (Pull latest): a surface pill in the variant's line and ink. */
+.a6-notice__action--quiet {
+  border-color: var(--border);
+  background: var(--surface);
+  color: inherit;
+}
+.a6-notice--warn .a6-notice__action--quiet { border-color: var(--status-warn-border); }
+.a6-notice--error .a6-notice__action--quiet { border-color: var(--status-error-border); }
+.a6-notice__action--quiet:hover { background: var(--surface-hover); }
+.a6-notice--warn .a6-notice__action--quiet:hover { background: var(--status-warn-bg); }
+.a6-notice--error .a6-notice__action--quiet:hover { background: var(--status-error-bg); }
+
+.a6-notice__dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+.a6-notice--warn .a6-notice__dismiss,
+.a6-notice--error .a6-notice__dismiss { color: inherit; }
+.a6-notice__dismiss:hover { background: var(--surface-hover); color: var(--text-primary); }
+.a6-notice--warn .a6-notice__dismiss:hover,
+.a6-notice--error .a6-notice__dismiss:hover { color: inherit; }
+.a6-notice__dismiss svg { display: block; }
+
+.a6-notice__action:focus,
+.a6-notice__dismiss:focus { outline: none; }
+.a6-notice__action:focus-visible,
+.a6-notice__dismiss:focus-visible { box-shadow: var(--focus-ring); }
+
+@keyframes a6-notice-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .a6-notice { animation: none; }
+  .a6-notice__action,
+  .a6-notice__dismiss { transition: none; }
+}
+
+/* ── Tooltip ─────────────────────────────────────────────────────────── */
+.hx-tooltip-content {
+  z-index: 10000;
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  border-radius: var(--radius-xs);
+  background-color: var(--surface-inverse);
+  color: var(--text-inverse);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  font-weight: var(--weight-medium);
+}
+
+.hx-tooltip-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.hx-tooltip-shortcut {
+  color: var(--text-inverse-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hx-tooltip-arrow {
+  fill: var(--surface-inverse);
+}
+
+/* Inter draws a typed "->" as its own arrow (its contextual alternates), and the
+   text stays "->". TipTap/ProseMirror turn every ligature off while editing, so
+   the arrow vanished the moment a block was opened. Keep only that one on. */
+div.ProseMirror {
+  font-variant-ligatures: no-common-ligatures contextual;
+  font-feature-settings: "liga" 0, "calt" 1;
+}

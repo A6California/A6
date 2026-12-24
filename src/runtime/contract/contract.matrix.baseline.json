@@ -1,0 +1,140 @@
+{
+  "counts": {
+    "applied": 46,
+    "refused": 64,
+    "missed": 0,
+    "stored_not_drawn": 0
+  },
+  "matrix": {
+    "layout-box": {
+      "fill": "applied",
+      "color": "applied",
+      "background": "applied",
+      "textColor": "refused",
+      "stroke": "refused",
+      "opacity": "refused",
+      "fontSize": "refused",
+      "fontWeight": "refused",
+      "textAlign": "refused",
+      "shadow": "refused",
+      "dash": "refused"
+    },
+    "frame": {
+      "fill": "applied",
+      "color": "applied",
+      "background": "applied",
+      "textColor": "refused",
+      "stroke": "refused",
+      "opacity": "refused",
+      "fontSize": "refused",
+      "fontWeight": "refused",
+      "textAlign": "refused",
+      "shadow": "refused",
+      "dash": "refused"
+    },
+    "note": {
+      "fill": "applied",
+      "color": "applied",
+      "background": "applied",
+      "textColor": "refused",
+      "stroke": "refused",
+      "opacity": "refused",
+      "fontSize": "applied",
+      "fontWeight": "refused",
+      "textAlign": "applied",
+      "shadow": "applied",
+      "dash": "refused"
+    },
+    "card": {
+      "fill": "applied",
+      "color": "applied",
+      "background": "applied",
+      "textColor": "refused",
+      "stroke": "refused",
+      "opacity": "refused",
+      "fontSize": "applied",
+      "fontWeight": "refused",
+      "textAlign": "applied",
+      "shadow": "applied",
+      "dash": "refused"
+    },
+    "text": {
+      "fill": "applied",
+      "color": "applied",
+      "background": "applied",
+      "textColor": "applied",
+      "stroke": "refused",
+      "opacity": "refused",
+      "fontSize": "applied",
+      "fontWeight": "applied",
+      "textAlign": "applied",
+      "shadow": "refused",
+      "dash": "refused"
+    },
+    "primitive": {
+      "fill": "applied",
+      "color": "applied",
+      "background": "applied",
+      "textColor": "applied",
+      "stroke": "applied",
+      "opacity": "applied",
+      "fontSize": "applied",
+      "fontWeight": "applied",
+      "textAlign": "refused",
+      "shadow": "refused",
+      "dash": "applied"
+    },
+    "image": {
+      "fill": "refused",
+      "color": "refused",
+      "background": "refused",
+      "textColor": "refused",
+      "stroke": "refused",
+      "opacity": "refused",
+      "fontSize": "refused",
+      "fontWeight": "refused",
+      "textAlign": "refused",
+      "shadow": "refused",
+      "dash": "refused"
+    },
+    "document": {
+      "fill": "applied",
+      "color": "applied",
+      "background": "applied",
+      "textColor": "refused",
+      "stroke": "refused",
+      "opacity": "refused",
+      "fontSize": "refused",
+      "fontWeight": "refused",
+      "textAlign": "refused",
+      "shadow": "applied",
+      "dash": "refused"
+    },
+    "arrow": {
+      "fill": "refused",
+      "color": "applied",
+      "background": "refused",
+      "textColor": "applied",
+      "stroke": "applied",
+      "opacity": "refused",
+      "fontSize": "applied",
+      "fontWeight": "refused",
+      "textAlign": "refused",
+      "shadow": "refused",
+      "dash": "applied"
+    },
+    "line": {
+      "fill": "refused",
+      "color": "applied",
+      "background": "refused",
+      "textColor": "refused",
+      "stroke": "applied",
+      "opacity": "refused",
+      "fontSize": "refused",
+      "fontWeight": "refused",
+      "textAlign": "refused",
+      "shadow": "refused",
+      "dash": "applied"
+    }
+  }
+}

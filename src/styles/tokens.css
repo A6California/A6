@@ -1,0 +1,280 @@
+/*
+ * A6 design tokens — the one place a color, size, radius or shadow is typed.
+ * Components read role tokens (second block) and never primitives.
+ * Rules and rationale: docs/DESIGN_SYSTEM.md. A unit test
+ * (test/design-tokens.test.js) fails when UI stylesheets type a literal color.
+ *
+ * Three rules the rest follows:
+ *   1. Serif (Georgia) is the user's content and the conversation.
+ *      Sans (Inter) is the interface and the information it transmits.
+ *   2. Buttons are neutral paper and ink. Strong yellow (--action) is reserved
+ *      for key user actions (Em Send, Apply/Approve); soft yellow (--action-wash)
+ *      marks active tools, formatting, active steps, and ON switches. Nothing decorative is yellow.
+ *   3. Chrome is quiet paper and ink. Color belongs to the user's boards.
+ *      (One exception: a reaction on an Em reply, once it lands.)
+ */
+
+:root {
+  /* ── Primitives — palette only; do not use in components ─────────────── */
+  --paper-0: #ffffff;
+  --paper-50: #fdfcfb;
+  --paper-100: #f5f3f0;
+  --paper-200: #e9e7e4;
+  --ink-900: #1a1a1a;
+  --ink-800: #2a2929;
+  --ink-600: #6b6b6b;
+  --ink-500: #6f6f6f; /* lightest neutral grey holding 4.5:1 on white, canvas (#fdfcfb), and chrome (#f5f3f0) */
+  --yellow-500: #f5ca49;
+  --yellow-600: #edc03d;
+  --yellow-400: #f6d45a; /* text highlight: yellow-500 at +3.5% lightness, 2° less orange; 12.0:1 under ink */
+  --ochre-700: #a85a00; /* burnt amber: yellow pushed toward orange for chroma; 5.1:1 on white, 4.6:1 on paper, 3.4:1 against ink */
+  --orange-600: #df5003;
+  --orange-100: #ffe8d4;
+  --blue-700: #1971c2;
+  --blue-100: #e7f5ff;
+  --green-500: #4caf50;
+  --green-700: #2f6b46;
+  --red-700: #a3261f;
+  --red-50: #fff6f6;
+  --red-300-on-dark: #ff8a80;
+  --amber-800: #70350e;
+  --amber-50: #fffaf2;
+
+  /* ── Type ───────────────────────────────────────────────────────────── */
+  --font-content: Georgia, "Times New Roman", serif; /* the user's words, the conversation */
+  --font-ui: "Inter", sans-serif;                     /* controls, labels, meta */
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Interface scale (Inter). Size / line-height pairs. */
+  --text-2xs: 11px;   --leading-2xs: 14px;  /* badges, shortcuts, banners, tooltips */
+  --text-xs: 12px;    --leading-xs: 16px;   /* labels, meta, traces, task card */
+  --text-ui: 13px;    --leading-ui: 18px;   /* dense controls: menus, toasts, compact forms */
+  --text-sm: 14px;    --leading-sm: 20px;   /* helper text, subtitles */
+  --text-base: 16px;  --leading-base: 24px; /* page-size controls */
+  --text-md: 18px;    --leading-md: 26px;   /* section heads */
+  --text-lg: 22px;    --leading-lg: 28px;   /* dialog titles */
+  --text-xl: 28px;    --leading-xl: 34px;   /* page titles */
+
+  /* Content scale (Georgia). */
+  --content-xs: 15px;                               /* a name in the chrome: the top-bar place title */
+  --content-sm: 16px;    --content-leading-sm: 1.55; /* conversation: Em, you, the composer (Georgia reads small) */
+  --content-md: 17px;    --content-leading-md: 1.4;  /* names: boards in the sidebar */
+
+  /* Written content in the Notes pane: the user's notes at reading size, in
+     the family the note chose (sans by default). Headings use the interface
+     scale above. Same size and leading as a doc on the canvas. */
+  --writing-size: var(--text-base);   /* 16px */
+  --writing-leading: 1.6;
+  --writing-code-size: 0.875em;
+  --writing-measure: 600px;           /* about 70 characters a line */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-heading: var(--weight-semibold);     /* serif writing sets this to regular: size carries the hierarchy */
+  --tracking-wide: 0.06em;  /* uppercase section labels */
+  --tracking-label: 0.04em; /* small quiet labels */
+
+  /* ── Surfaces ───────────────────────────────────────────────────────── */
+  --surface-canvas: var(--paper-50);
+  --surface-chrome: var(--paper-100);   /* sidebar, Em, settings */
+  --surface: var(--paper-0);            /* cards, inputs, menus */
+  --surface-sunken: var(--paper-200);   /* your message bubble */
+  --surface-inverse: var(--ink-800);    /* toasts, tooltips */
+  --surface-hover: rgba(0, 0, 0, 0.04);
+  --surface-active: rgba(0, 0, 0, 0.06); /* toggled-open control */
+  --surface-pressed: rgba(0, 0, 0, 0.10);
+  --scrim: rgba(0, 0, 0, 0.18);
+  --scrim-modal: rgba(0, 0, 0, 0.45);   /* behind Settings: reads as “not tappable” */
+  --scrim-modal-blur: 2px;
+
+  /* ── Ink ────────────────────────────────────────────────────────────── */
+  --text-primary: var(--ink-900);
+  --text-secondary: var(--ink-600);
+  --text-tertiary: var(--ink-500);
+  --text-inverse: var(--paper-0);
+  --text-inverse-muted: rgba(255, 255, 255, 0.55);
+  --text-placeholder: var(--ink-500);
+
+  /* ── Lines ──────────────────────────────────────────────────────────── */
+  --divider: rgba(0, 0, 0, 0.06);
+  --border: rgba(0, 0, 0, 0.10);
+  --border-strong: rgba(0, 0, 0, 0.18);
+
+  /* Scroll chrome: a small floating thumb, with no painted track. */
+  --scrollbar-size: 10px;
+  --scrollbar-thumb-size: 6px;
+  --scrollbar-inset: 2px;
+  --scrollbar-end-inset: 6px; /* + 2px thumb border clears rounded corners without starving compact 64–72px scrollboxes */
+  --scrollbar-thumb: rgba(0, 0, 0, 0.22);
+  --scrollbar-thumb-hover: rgba(0, 0, 0, 0.34);
+  --scrollbar-thumb-active: rgba(0, 0, 0, 0.46);
+
+  /* ── Action: yellow means “do this” or “this is selected” ───────────── */
+  --action: var(--yellow-500);
+  --action-hover: var(--yellow-600);
+  --action-text: var(--ink-900);
+  --action-wash: rgba(245, 202, 73, 0.28);  /* selected row / step, ready badge */
+  --focus-ring: 0 0 0 2px rgba(245, 202, 73, 0.55);
+  --selection-bg: rgba(245, 202, 73, 0.45);
+  --selection-fg: var(--ink-900);
+  /* Inside notes: macOS system blue #007AFF at 30% (= #B3D7FF on white), ink unchanged. Principle 5. */
+  --selection-note-bg: rgba(0, 122, 255, 0.3);
+  /* A text highlight, in the Notes pane, in text blocks on the board and in their exports
+     (TEXT_HIGHLIGHT in exportHighlightBar.js). Lighter than the action yellow so ink reads on it. */
+  --writing-highlight: var(--yellow-400);
+  /* User-document typographic accent (checkboxes, list markers, doc links, underlines,
+     blockquote bars — Bear Notes-style warm orange). Kept separate from --canvas-selected
+     so selection and chrome changes never bleed into user documents, and user stylesheets
+     can override the writing tokens below as a clean theme layer. */
+  --writing-accent: var(--orange-600);
+  --writing-accent-soft: rgba(223, 80, 3, 0.08);
+  --writing-quote-ink: var(--text-secondary);
+  --writing-code-bg: var(--surface-active);
+  --writing-pre-bg: var(--surface-chrome);
+  --writing-rule: var(--border);
+
+  /* Links are colored text in the action family, no underline at rest; the
+     underline appears on hover and keyboard focus. Same in docs and Em. */
+  --link: var(--ochre-700);
+
+  /* ── Status ─────────────────────────────────────────────────────────── */
+  --status-error: var(--red-700);
+  --status-error-bg: var(--red-50);
+  --status-error-border: rgba(180, 50, 50, 0.22);
+  --status-error-on-inverse: var(--red-300-on-dark);
+  --status-warn: var(--amber-800);
+  --status-warn-bg: var(--amber-50);
+  --status-warn-border: rgba(180, 85, 20, 0.22);
+  --status-ok: var(--green-700);
+  --status-ok-on-inverse: var(--green-500);
+  --has-data: var(--green-500); /* saved-content underline on calendar days */
+
+  /* Reactions on Em's replies: the one place chrome carries color. The
+     picker stays ink; a reaction takes its own color once it lands. */
+  --reaction-up: var(--green-700);
+  --reaction-down: var(--ink-600);
+  --reaction-heart: var(--red-700);
+  --reaction-celebrate: var(--orange-600);
+  --reaction-thanks: var(--amber-800);
+  --reaction-idea: var(--ochre-700);
+
+  /* Canvas object selection, drag-select, crop/framing — never chrome. */
+  --canvas-selected: var(--blue-700);
+  --canvas-selected-light: var(--blue-100);
+
+  /* ── Space ──────────────────────────────────────────────────────────── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* ── Shape ──────────────────────────────────────────────────────────── */
+  --radius-xs: 6px;    /* small square controls: icon buttons, row actions, tooltips */
+  --radius-sm: 8px;    /* rows, menus, toasts, banners */
+  --radius-md: 12px;   /* cards, inputs, buttons, bubbles */
+  --radius-lg: 18px;   /* composer, document card, settings card */
+  --radius-pill: 999px;
+
+  /* ── Elevation ──────────────────────────────────────────────────────── */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.07);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.10);
+  --shadow-menu: 0 4px 20px rgba(0, 0, 0, 0.12);
+  --shadow-banner: 0 6px 18px rgba(0, 0, 0, 0.08);
+  --shadow-toast: 0 8px 24px rgba(0, 0, 0, 0.18);
+  --shadow-modal: 0 24px 80px rgba(0, 0, 0, 0.22);
+
+  /* ── Motion ─────────────────────────────────────────────────────────── */
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --transition-fast: var(--duration-fast) ease;
+  --transition-normal: var(--duration-normal) ease;
+
+  /* ── Layout ─────────────────────────────────────────────────────────── */
+  --app-chrome-height: 44px;
+  --pane-header-h: 40px;
+  --pane-inset: 10px;
+  --row-h: 28px;
+  --control-sm: 24px;
+  --control-h: 32px;
+  --control-h-compact: 28px;
+  --icon-button: 28px;
+  --toolbar-h: 36px;
+  --persistent-sidebar-width: 220px;
+  --chat-panel-width: 360px;
+  --notes-pane-width: 420px;
+  --em-assistant-max: 62ch;
+  --em-user-max: 80%;
+  --label-gap: 6px;
+  --page-gutter: 40px;
+  --settings-modal-w: 1180px;
+  --settings-modal-h: 820px;
+  --settings-nav-w: 260px;
+  --settings-pane-max: 760px;
+  --settings-control-w: 240px;
+  --settings-row-min-h: 64px;
+  --welcome-card-w: 460px;
+  --switch-w: 30px;
+  --switch-h: 18px;
+
+  /* ── Legacy aliases — kept so older rules and the canvas engine resolve.
+        New CSS uses the role tokens above. ─────────────────────────────── */
+  --font-title: var(--font-content);
+  --font-serif: var(--font-content);
+  --font-reading: var(--font-ui);
+  --font-chrome: var(--font-ui);
+  --font-sans: var(--font-ui);
+  --chrome-bg: var(--surface-chrome);
+  --surface-selected: var(--action-wash);
+  --color-bg: var(--surface-chrome);
+  --color-surface: var(--surface);
+  --color-sidebar-bg: var(--surface-chrome);
+  --color-em-bg: var(--surface-chrome);
+  --color-canvas-bg: var(--surface-canvas);
+  --color-text: var(--text-primary);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-tertiary);
+  --color-sidebar-dimmed: var(--text-secondary);
+  --color-border: var(--border);
+  --color-accent: var(--text-primary);
+  --color-accent-light: var(--surface-hover);
+  --color-chrome: var(--text-primary);
+  --color-nav-selected: var(--surface-active);
+  --color-surface-muted: var(--paper-200);
+  --color-highlight: var(--action);
+  --color-highlight-light: var(--action-wash);
+  --color-today: var(--action);
+  --color-today-text: var(--action-text);
+  --color-has-data: var(--has-data);
+  --color-chat-user-bubble: var(--surface-sunken);
+  --color-selected: var(--writing-accent);
+  --color-selected-light: var(--orange-100);
+  --font-weight-normal: var(--weight-regular);
+  --font-weight-medium: var(--weight-medium);
+  --font-weight-semibold: var(--weight-semibold);
+  --font-weight-bold: var(--weight-bold);
+  /* One drop shadow; no blur above the top edge. Must equal canvasCardShadow() (canvasElevationShadow.js). */
+  --shadow-canvas-note: 0 12px 24px -12px rgba(0, 0, 0, 0.22);
+
+  /* Canvas-engine shape shadows (canvas content, outside the chrome system). */
+  --nce-canvas-shape-shadow: var(--shadow-canvas-note);
+  --nce-canvas-shape-shadow-editing: 0 16px 30px -14px rgba(0, 0, 0, 0.26);
+  --nce-canvas-shape-shadow-sticky: var(--nce-canvas-shape-shadow);
+  /* Shadows are off on the canvas except on stickies (canvas defaults rule). */
+  --nce-canvas-shape-text-filter: none;
+}
+
+/* Reduced motion: every token-timed transition collapses to near-instant. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 1ms;
+    --duration-normal: 1ms;
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "about": "What main's create_arrow and create_line actions made, recorded on 28 Nov 2026 just before Em trim step 4 removed them. The board's create step must still land the same arrows and lines.",
+  "boundArrow": {
+    "type": "arrow",
+    "pageId": "page-1",
+    "parentId": null,
+    "x": 200,
+    "y": 100,
+    "w": 200,
+    "h": 1,
+    "rotation": 0,
+    "locked": false,
+    "props": {
+      "startX": 0,
+      "startY": 0,
+      "endX": 200,
+      "endY": 0,
+      "startBinding": {
+        "shapeId": "a"
+      },
+      "endBinding": {
+        "shapeId": "b"
+      },
+      "color": "#2A2929",
+      "strokeWidth": 4,
+      "dash": "solid",
+      "arrowheadStart": "none",
+      "arrowheadEnd": "arrow",
+      "routing": "elbow",
+      "elbowAxis": "auto",
+      "bend": 0,
+      "label": "then"
+    },
+    "meta": {
+      "gridAddress": "A-1",
+      "originalTldrawType": "arrow"
+    }
+  },
+  "looseArrow": {
+    "type": "arrow",
+    "pageId": "page-1",
+    "parentId": null,
+    "x": 300,
+    "y": 50,
+    "w": 200,
+    "h": 100,
+    "rotation": 0,
+    "locked": false,
+    "props": {
+      "startX": 0,
+      "startY": 0,
+      "endX": 200,
+      "endY": 0,
+      "startBinding": null,
+      "endBinding": null,
+      "color": "#2A2929",
+      "strokeWidth": 4,
+      "dash": "solid",
+      "arrowheadStart": "none",
+      "arrowheadEnd": "arrow",
+      "routing": "curved",
+      "elbowAxis": "auto",
+      "bend": 0,
+      "label": ""
+    },
+    "meta": {
+      "gridAddress": "A-1",
+      "originalTldrawType": "arrow"
+    }
+  },
+  "line": {
+    "type": "line",
+    "pageId": "page-1",
+    "parentId": null,
+    "x": 96,
+    "y": 36,
+    "w": 408,
+    "h": 208,
+    "rotation": 0,
+    "locked": false,
+    "props": {
+      "points": [
+        {
+          "x": 404,
+          "y": 4
+        },
+        {
+          "x": 4,
+          "y": 204
+        }
+      ],
+      "spline": "line",
+      "color": "#E86B5F",
+      "strokeWidth": 4,
+      "dash": "dashed"
+    },
+    "meta": {
+      "gridAddress": "A-1",
+      "originalTldrawType": "line"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "swiss-principles",
+  "name": "Swiss Principles",
+  "about": "A quiet Swiss poster: big grey grotesque title, one hairline rule, then a strict four-column grid of numbered points with small body text.",
+  "confidence": "medium",
+  "sources": [],
+  "page": { "orientation": "portrait", "aspect": "1:1.44", "series": false },
+  "palette": { "paper": "#FFFFFF", "ink": "#1A1A1A", "muted": "#8C8C8C", "surface": "#F4F4F4", "rule": "#BDBDBD", "accents": ["#7A7A7A"] },
+  "type": {
+    "display": { "family": "sans", "character": "tight neo-grotesque, light grey", "weight": 600, "case": "title", "tracking": "tight", "scale": 4.5, "italic": false },
+    "heading": { "family": "sans", "character": "bold tight grotesque", "weight": 700, "case": "sentence", "tracking": "tight", "scale": 1.4, "italic": false },
+    "body": { "family": "sans", "character": "small neutral grotesque", "weight": 400, "case": "sentence", "tracking": "normal", "scale": 1, "italic": false },
+    "label": { "family": "sans", "character": "large grey numerals with a slash", "weight": 500, "case": "sentence", "tracking": "tight", "scale": 2, "italic": false },
+    "emphasis": { "family": "sans", "character": "same as body", "weight": 400, "case": "sentence", "tracking": "normal", "scale": 1, "italic": false }
+  },
+  "grid": { "columns": 4, "margin": 0.08, "gutter": 0.025, "align": "left" },
+  "spacing": { "density": "dense", "unit": 0.018 },
+  "hierarchy": ["title", "rule", "grid-numeral", "grid-heading", "body"],
+  "line": { "weight": "hairline", "character": "clean", "corners": "square" },
+  "motifs": [
+    { "id": "title-rule", "role": "rule", "description": "one thin rule under the title across the full width", "position": "top", "repeats": true }
+  ],
+  "diagrams": { "preferred": [], "look": "" },
+  "imagery": "illustration",
+  "illustration": { "use": true, "brief": "flat grey geometric circles built from stripes or dots", "palette": ["#7A7A7A"], "size": "spot" },
+  "variation": "",
+  "avoid": ["colour", "icons", "boxes around cells"]
+}

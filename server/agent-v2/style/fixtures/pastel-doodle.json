@@ -1,0 +1,153 @@
+{
+  "format": 1,
+  "id": "pastel-doodle-diagram",
+  "name": "Pastel Doodle Diagram",
+  "about": "A friendly, hand-lettered explainer infographic with soft pastel boxes and dashed looping arrows. It suits process frameworks, workshop handouts and educational social posts.",
+  "confidence": "medium",
+  "sources": [],
+  "page": {
+    "orientation": "portrait",
+    "aspect": "4:5",
+    "series": true
+  },
+  "palette": {
+    "paper": "#F8F5EE",
+    "ink": "#3A3836",
+    "muted": "#7A7774",
+    "surface": "#F3E0CB",
+    "rule": "#3A3836",
+    "accents": [
+      "#F3E0CB",
+      "#CDE6E3",
+      "#FDE3A0",
+      "#F4C1B0",
+      "#F3D0E8"
+    ]
+  },
+  "type": {
+    "display": {
+      "family": "sans",
+      "character": "chunky hand-drawn rounded grotesque, all caps, marker-like",
+      "weight": 700,
+      "case": "upper",
+      "tracking": "normal",
+      "scale": 3.6,
+      "italic": false
+    },
+    "heading": {
+      "family": "sans",
+      "character": "rounded hand-lettered sans with slightly uneven baseline",
+      "weight": 600,
+      "case": "sentence",
+      "tracking": "normal",
+      "scale": 1.5,
+      "italic": false
+    },
+    "body": {
+      "family": "sans",
+      "character": "rounded hand-lettered sans, medium weight",
+      "weight": 500,
+      "case": "sentence",
+      "tracking": "normal",
+      "scale": 1,
+      "italic": false
+    },
+    "label": {
+      "family": "sans",
+      "character": "small rounded hand-lettered sans in muted grey",
+      "weight": 500,
+      "case": "sentence",
+      "tracking": "normal",
+      "scale": 0.85,
+      "italic": false
+    },
+    "emphasis": {
+      "family": "sans",
+      "character": "rounded hand-lettered sans, bold, dark ink inside colored boxes",
+      "weight": 700,
+      "case": "title",
+      "tracking": "normal",
+      "scale": 1.1,
+      "italic": false
+    }
+  },
+  "grid": {
+    "columns": 5,
+    "margin": 0.05,
+    "gutter": 0.02,
+    "align": "center"
+  },
+  "spacing": {
+    "density": "airy",
+    "unit": 0.03
+  },
+  "hierarchy": [
+    "title",
+    "subtitle",
+    "step-boxes",
+    "dashed-arrow-loops",
+    "arrow-captions",
+    "credit-footer"
+  ],
+  "line": {
+    "weight": "regular",
+    "character": "sketchy",
+    "corners": "rounded"
+  },
+  "motifs": [
+    {
+      "id": "step-box",
+      "role": "process step",
+      "description": "rounded rectangle with a dark outline and a flat pastel fill, bold centered label",
+      "position": "center band",
+      "repeats": true
+    },
+    {
+      "id": "dashed-axis",
+      "role": "baseline connector",
+      "description": "dashed horizontal line running through and past the boxes to the page edges",
+      "position": "center",
+      "repeats": true
+    },
+    {
+      "id": "dashed-loop-arrows",
+      "role": "feedback loops",
+      "description": "curved dashed arrows with open arrowheads, each with a small grey caption",
+      "position": "above and below the box row",
+      "repeats": true
+    },
+    {
+      "id": "footer-credit",
+      "role": "illustrator credit",
+      "description": "small muted centered credit line",
+      "position": "bottom-center",
+      "repeats": true
+    }
+  ],
+  "diagrams": {
+    "preferred": [
+      "flow",
+      "loop",
+      "steps",
+      "cycle"
+    ],
+    "look": "Pastel rounded boxes with dark outlines sit in a row on a dashed line. Curved dashed arrows loop above and below to show iteration, each with a small grey caption. The drawing is flat, with no shadows or gradients."
+  },
+  "imagery": "none",
+  "illustration": {
+    "use": false,
+    "brief": "",
+    "palette": [],
+    "size": "spot"
+  },
+  "avoid": [
+    "photography",
+    "serif type",
+    "heavy drop shadows or gradients",
+    "dense text blocks",
+    "saturated or neon colors",
+    "sharp square corners",
+    "solid arrow lines (arrows are dashed)"
+  ],
+  "notes": []
+}

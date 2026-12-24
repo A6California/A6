@@ -1,0 +1,661 @@
+/* App shell: layout, top chrome, navigation sidebar, pane dividers.
+   Tokens live in src/styles/tokens.css; rules in docs/DESIGN_SYSTEM.md. */
+
+/* ── Layout ─────────────────────────────────────────────────────────────
+   Full-height panes beneath a transparent chrome row. */
+.app-layout {
+  position: relative;
+  height: 100%;
+  min-height: 100%;
+  display: block;
+  background-color: var(--surface-canvas);
+  font-family: var(--font-ui);
+}
+.app-layout__content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+.app-layout__main { flex: 1; min-height: 0; }
+.app-layout--nav-open .app-layout__content { left: min(var(--persistent-sidebar-width), 40vw); }
+
+/* ── Top chrome ─────────────────────────────────────────────────────────
+   The native host supplies traffic lights; this row only supplies app controls. */
+.app-chrome {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 40;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: var(--app-chrome-height);
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: 0;
+  font-family: var(--font-ui);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Soft feathered blur + paper wash behind the top bar on the canvas column only:
+   invisible over open canvas, cleanly separates top-bar controls from panned content. */
+.app-layout__main .nce-root::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--app-chrome-height) + var(--space-2));
+  z-index: 45;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--surface-canvas) 54%, transparent) 0%,
+    color-mix(in srgb, var(--surface-canvas) 26%, transparent) 55%,
+    transparent 100%
+  );
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  -webkit-mask-image: linear-gradient(to bottom, var(--surface-canvas) 0%, var(--surface-canvas) 42%, transparent 100%);
+  mask-image: linear-gradient(to bottom, var(--surface-canvas) 0%, var(--surface-canvas) 42%, transparent 100%);
+}
+.is-a6-desktop .app-chrome { padding-left: 94px; pointer-events: none; -webkit-app-region: drag; }
+.is-a6-desktop.is-a6-fullscreen .app-chrome { padding-left: var(--space-3); }
+.app-chrome__drag-strip { display: none; }
+.is-a6-desktop .app-chrome__drag-strip {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--space-3);
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+.app-chrome__left, .app-chrome__actions { pointer-events: auto; }
+.is-a6-desktop .app-chrome__left,
+.is-a6-desktop .app-chrome__actions { pointer-events: none; -webkit-app-region: drag; }
+.is-a6-desktop .app-chrome__icon,
+.is-a6-desktop .app-chrome__pill { pointer-events: auto; }
+.is-a6-desktop .app-chrome__title--renamable,
+.is-a6-desktop .app-chrome__title-input { pointer-events: auto; -webkit-app-region: no-drag; }
+.app-chrome__drag-hole {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+.app-chrome__left { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.app-chrome__actions { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; }
+
+/* Unified 44px top-rail label: matches Notes › Board journal and Em across all three columns. */
+.app-chrome__title {
+  max-width: min(240px, 30vw);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  font-weight: var(--weight-medium);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Double-click the name to rename the board in place. */
+.app-chrome__title--renamable { cursor: text; border-radius: var(--radius-xs); }
+.app-chrome__title--renamable:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.app-chrome__title-input {
+  box-sizing: border-box;
+  width: min(240px, 30vw);
+  padding: 0 var(--space-1);
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--radius-xs);
+  box-shadow: var(--focus-ring);
+  outline: none;
+  text-overflow: clip;
+}
+
+.app-chrome__icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--icon-button);
+  height: var(--icon-button);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+  -webkit-app-region: no-drag;
+}
+.app-chrome__icon:hover { color: var(--text-primary); background: var(--surface-hover); }
+.app-chrome__icon[aria-expanded="true"] { color: var(--text-primary); background: var(--surface-active); }
+.app-chrome__icon:active { color: var(--text-primary); background: var(--surface-pressed); }
+.app-chrome__icon:focus { outline: none; }
+.app-chrome__icon:focus-visible { box-shadow: var(--focus-ring); }
+.app-chrome__icon svg { display: block; }
+/* Simple yellow dot when another board has updates while the nav sidebar is collapsed. */
+.app-chrome__icon-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--action);
+  box-shadow: 0 0 0 1.5px var(--surface-chrome);
+  pointer-events: none;
+}
+/* Labeled artifact/lens trigger pill (Notes today; scales to future middle-canvas lenses). */
+.app-chrome__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  height: var(--icon-button);
+  padding: 0 9px 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+  -webkit-app-region: no-drag;
+}
+.app-chrome__pill:hover { color: var(--text-primary); background: var(--surface-hover); }
+.app-chrome__pill[aria-expanded="true"] { color: var(--text-primary); background: var(--surface-active); }
+.app-chrome__pill:active { color: var(--text-primary); background: var(--surface-pressed); }
+.app-chrome__pill:focus { outline: none; }
+.app-chrome__pill:focus-visible { box-shadow: var(--focus-ring); }
+.app-chrome__pill-icon { flex-shrink: 0; color: var(--writing-accent); }
+.app-chrome__sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background: var(--border);
+}
+/* Standalone canvas bench has no application titlebar. */
+.app-chrome__icon--em-corner { position: absolute; top: var(--space-3); right: var(--space-3); z-index: 40; }
+
+/* Keep a long board name inside the sidebar rail when nav is docked open. */
+.app-layout--nav-open .app-chrome__title {
+  max-width: max(60px, calc(min(var(--persistent-sidebar-width), 40vw) - 62px));
+}
+.is-a6-desktop .app-layout--nav-open .app-chrome__title {
+  max-width: max(48px, calc(min(var(--persistent-sidebar-width), 40vw) - 144px));
+}
+.is-a6-desktop.is-a6-fullscreen .app-layout--nav-open .app-chrome__title {
+  max-width: max(60px, calc(min(var(--persistent-sidebar-width), 40vw) - 62px));
+}
+
+/* ── Navigation sidebar ─────────────────────────────────────────────────
+   A short jump list. New board, Search, and Home stay put at the top; the
+   calendar, Pinned, and Recent scroll beneath them. The full library is the
+   Desk. Board names are the user's words (Georgia); everything else is
+   interface (Inter). Rows share one 30px rhythm and one soft rounded highlight. */
+.persistent-sidebar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--persistent-sidebar-width), 40vw);
+  padding: calc(var(--app-chrome-height) + var(--space-2)) var(--space-2) 0;
+  background-color: var(--surface-chrome);
+  border-right: 1px solid var(--divider);
+  font-family: var(--font-ui);
+  overflow: hidden;
+  user-select: none;
+}
+.persistent-sidebar::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--app-chrome-height) - 1px);
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--divider);
+  pointer-events: none;
+}
+/* Zero-specificity default; each control below names its own family. */
+:where(.persistent-sidebar) :where(button, input) { font-family: inherit; }
+.persistent-sidebar input { user-select: text; }
+.persistent-sidebar button:focus,
+.persistent-sidebar input:focus { outline: none; }
+.persistent-sidebar button:focus-visible { box-shadow: var(--focus-ring); }
+
+/* Fixed actions */
+.persistent-sidebar__top {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-bottom: var(--space-2);
+}
+.persistent-sidebar__action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 30px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  font-weight: var(--weight-regular);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.persistent-sidebar__action svg { flex-shrink: 0; color: var(--text-secondary); }
+.persistent-sidebar__action:hover { background: var(--surface-hover); }
+.persistent-sidebar__action:active { background: var(--surface-pressed); }
+.persistent-sidebar__action.is-selected { background: var(--surface-active); font-weight: var(--weight-medium); }
+.persistent-sidebar__key {
+  margin-left: auto;
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  letter-spacing: var(--tracking-label);
+}
+
+/* The scrolling region: a soft fade where rows run under an edge. */
+.persistent-sidebar__scroll {
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(var(--space-2) * -1);
+  padding: 0 var(--space-2) var(--space-4);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.persistent-sidebar__scroll[data-fade="top"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 20px);
+  mask-image: linear-gradient(to bottom, transparent 0, black 20px);
+}
+.persistent-sidebar__scroll[data-fade="bottom"] {
+  -webkit-mask-image: linear-gradient(to top, transparent 0, black 28px);
+  mask-image: linear-gradient(to top, transparent 0, black 28px);
+}
+.persistent-sidebar__scroll[data-fade="top bottom"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 20px, black calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, black 20px, black calc(100% - 28px), transparent 100%);
+}
+
+/* Section labels: small, grey, sentence case. */
+.persistent-sidebar__section { margin-top: var(--space-4); }
+.persistent-sidebar__section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--control-sm);
+  margin-bottom: 2px;
+  padding-left: var(--space-2);
+}
+.persistent-sidebar__label {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Board rows */
+.persistent-sidebar__list { display: flex; flex-direction: column; gap: 1px; }
+.persistent-sidebar__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.persistent-sidebar__row:hover { background: var(--surface-hover); }
+.persistent-sidebar__row.is-selected { background: var(--surface-active); }
+/* The open board, shown here because it is not among the newest: a hairline sets it apart. */
+.persistent-sidebar__row.is-transient { margin-bottom: 5px; }
+.persistent-sidebar__row.is-transient::after {
+  content: '';
+  position: absolute;
+  right: var(--space-2);
+  bottom: -3px;
+  left: var(--space-2);
+  height: 1px;
+  background: var(--divider);
+}
+.persistent-sidebar__row-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  font-weight: var(--weight-regular);
+  text-align: left;
+  cursor: pointer;
+}
+.persistent-sidebar__row.is-selected .persistent-sidebar__row-button {
+  font-weight: var(--weight-medium);
+}
+.persistent-sidebar__board-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.persistent-sidebar__time {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pin and archive: on hover or keyboard focus only, in place of the time. */
+.persistent-sidebar__row-actions {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+.persistent-sidebar__row:hover .persistent-sidebar__row-actions,
+.persistent-sidebar__row:has(:focus-visible) .persistent-sidebar__row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.persistent-sidebar__row:has(.persistent-sidebar__row-actions):hover .persistent-sidebar__row-button,
+.persistent-sidebar__row:has(.persistent-sidebar__row-actions):has(:focus-visible) .persistent-sidebar__row-button {
+  padding-right: calc(var(--control-sm) * 2 + var(--space-2));
+}
+.persistent-sidebar__row:has(.persistent-sidebar__row-actions):hover .persistent-sidebar__time,
+.persistent-sidebar__row:has(.persistent-sidebar__row-actions):has(:focus-visible) .persistent-sidebar__time { display: none; }
+.persistent-sidebar__row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+.persistent-sidebar__row-action.is-on { color: var(--text-secondary); }
+.persistent-sidebar__row-action:hover { color: var(--text-primary); background: var(--surface-hover); }
+.persistent-sidebar__row-action:active { background: var(--surface-pressed); }
+
+.persistent-sidebar__title-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-2);
+  background: var(--surface);
+  border: 0;
+  border-radius: inherit;
+  box-shadow: var(--focus-ring);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  font-weight: var(--weight-medium);
+  outline: none;
+}
+.persistent-sidebar__title-input::placeholder { color: var(--text-placeholder); }
+
+/* Unified board activity dot: solid action yellow when attention/changes are ready, quiet pulse while working. */
+.persistent-sidebar__activity-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.persistent-sidebar__activity-dot--attention {
+  background: var(--action);
+}
+.persistent-sidebar__activity-dot--working {
+  background: var(--text-tertiary);
+  animation: sidebar-activity-pulse 1.5s ease-in-out infinite;
+}
+@keyframes sidebar-activity-pulse {
+  0%, 100% { opacity: 0.9; transform: scale(1); }
+  50% { opacity: 0.3; transform: scale(0.75); }
+}
+
+/* "N more", "See all", "Archived N": quiet text controls at the end of a list. */
+.persistent-sidebar__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.persistent-sidebar__quiet {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
+}
+.persistent-sidebar__quiet:hover { color: var(--text-primary); background: var(--surface-hover); }
+.persistent-sidebar__quiet--end { font-variant-numeric: tabular-nums; }
+
+.persistent-sidebar__empty {
+  padding: var(--space-1) var(--space-2);
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+
+/* ── Calendar ───────────────────────────────────────────────────────────
+   Interface: Inter tabular numerals in 28px circles. Today's circle opens today's board. */
+.persistent-sidebar__calendar-section { padding: var(--space-2) 0 0; }
+.persistent-sidebar__calendar-section .persistent-sidebar__section-header { padding-left: var(--space-2); }
+.persistent-sidebar__month-nav-group { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.persistent-sidebar__month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-xs);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+.persistent-sidebar__month-nav:hover { background: var(--surface-hover); color: var(--text-primary); }
+.persistent-sidebar__month-nav:active { background: var(--surface-pressed); }
+
+.persistent-sidebar__calendar-weekdays,
+.persistent-sidebar__calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  width: 100%;
+}
+.persistent-sidebar__calendar-weekdays { margin-bottom: var(--space-1); }
+.persistent-sidebar__calendar-grid { row-gap: 2px; }
+.persistent-sidebar__weekday {
+  padding: var(--space-1) 0;
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  font-weight: var(--weight-medium);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Hover and press tint through background-image so they layer on any state
+   (plain, today's white, selected yellow) without !important. */
+.persistent-sidebar__calendar-day {
+  position: relative;
+  justify-self: center;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, var(--row-h));
+  aspect-ratio: 1;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.persistent-sidebar__calendar-day.empty { cursor: default; pointer-events: none; }
+.persistent-sidebar__calendar-day:hover { background-image: linear-gradient(var(--surface-hover), var(--surface-hover)); }
+.persistent-sidebar__calendar-day:active { background-image: linear-gradient(var(--surface-pressed), var(--surface-pressed)); }
+.persistent-sidebar__calendar-day.today {
+  background-color: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.persistent-sidebar__calendar-day.is-selected {
+  background-color: var(--action);
+  background-image: none;
+  box-shadow: none;
+  color: var(--action-text);
+}
+
+.persistent-sidebar__day-number {
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-regular);
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+/* Saved content: an underline, not a fill. */
+.persistent-sidebar__calendar-day.has-note .persistent-sidebar__day-number {
+  text-decoration: underline;
+  text-decoration-color: var(--has-data);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.persistent-sidebar__calendar-day.has-note.is-selected .persistent-sidebar__day-number { text-decoration-color: currentColor; }
+/* A background result or Em change is ready on that day. */
+.persistent-sidebar__calendar-day.has-ready::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--action);
+}
+.persistent-sidebar__calendar-day.has-ready.is-selected::after { background: var(--action-text); }
+.persistent-sidebar__calendar-day.is-working:not(.has-ready)::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+  animation: sidebar-activity-pulse 1.5s ease-in-out infinite;
+}
+.persistent-sidebar__calendar-day.is-working.is-selected:not(.has-ready)::after { background: var(--action-text); }
+
+/* ── Pane dividers ──────────────────────────────────────────────────────
+   A 6px grab area; the visible line sits on the pane edge. */
+.pane-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 50;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+.pane-resize-handle--left { right: 0; }
+.pane-resize-handle--right { left: 0; }
+.pane-resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: transparent;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.pane-resize-handle--left::after { right: -1px; }
+.pane-resize-handle--right::after { left: -1px; }
+.pane-resize-handle:hover::after { background: var(--border-strong); transition-delay: 300ms; }
+.pane-resize-handle:active::after { background: var(--border-strong); transition-delay: 0ms; }
+.pane-resize-handle:focus { outline: none; }
+.pane-resize-handle:focus-visible::after { background: var(--action); transition-delay: 0ms; }
+
+@media (max-width: 700px) {
+  .app-layout--nav-open .app-layout__content { left: 0; }
+  .persistent-sidebar { width: min(var(--persistent-sidebar-width), calc(100vw - 24px)); box-shadow: var(--shadow-lg); }
+  .pane-resize-handle { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-chrome__icon,
+  .persistent-sidebar__action,
+  .persistent-sidebar__row,
+  .persistent-sidebar__row-actions,
+  .persistent-sidebar__row-action,
+  .persistent-sidebar__quiet,
+  .persistent-sidebar__calendar-day,
+  .persistent-sidebar__month-nav,
+  .pane-resize-handle::after { transition: none; }
+  .persistent-sidebar__activity-dot--working,
+  .persistent-sidebar__calendar-day.is-working::after { animation: none; }
+}

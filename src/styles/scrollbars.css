@@ -1,0 +1,58 @@
+/* Shared by every local surface, including horizontal scrollers and inputs.
+   Keep native scrolling; the transparent border gives the thumb breathing room.
+   Components that hide native bars (canvas notes / DocumentScrollChrome) keep
+   their scrollbar-width:none and ::-webkit-scrollbar overrides. */
+*::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+  background: transparent;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Compact end inset (plus the 2px transparent thumb border) clears rounded
+   corners without starving 64–72px scrollboxes of usable track travel. */
+*::-webkit-scrollbar-track:vertical {
+  margin-top: var(--scrollbar-end-inset);
+  margin-bottom: var(--scrollbar-end-inset);
+}
+
+*::-webkit-scrollbar-track:horizontal {
+  margin-left: var(--scrollbar-end-inset);
+  margin-right: var(--scrollbar-end-inset);
+}
+
+*::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  min-width: 24px;
+  border: var(--scrollbar-inset) solid transparent;
+  border-radius: var(--radius-pill);
+  background-color: var(--scrollbar-thumb);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active);
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Firefox uses the standard API. In Chromium, non-auto standard properties
+   override the pseudo-elements above, including thumb sizing and hover. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+}

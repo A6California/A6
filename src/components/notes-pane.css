@@ -1,0 +1,563 @@
+/*
+ * Notes pane — a lens onto the board's written shapes, docked beside the
+ * canvas on either side. Token-only values (docs/DESIGN_SYSTEM.md). What the
+ * person wrote is Georgia (--font-content); the chrome is interface
+ * (--font-ui). The resize handle is PaneResizeHandle's (.pane-resize-handle
+ * in shell.css).
+ */
+
+/* Reserves canvas space like the Em pane; never covers the board. */
+.notes-pane {
+  box-sizing: border-box;
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 min(var(--notes-pane-width), 50%);
+  width: min(var(--notes-pane-width), 50%);
+  min-width: 220px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--surface);
+  border-left: 1px solid var(--border);
+}
+.notes-pane--left {
+  border-left: 0;
+  border-right: 1px solid var(--border);
+}
+
+/* The canvas keeps a usable strip when both panes are wide. */
+.canvas-view:has(> .notes-pane) > .nce-view { min-width: 200px; }
+
+/* Focus: the pane takes the canvas's room; the canvas keeps its camera and returns as it was. */
+.canvas-view:has(> .notes-pane.is-focus) > .nce-view {
+  flex: 0 0 0;
+  min-width: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.notes-pane.is-focus {
+  flex: 1 1 auto;
+  width: auto;
+  border-left: 0;
+  border-right: 0;
+}
+.notes-pane.is-focus .notes-pane__body {
+  align-items: center;
+}
+.notes-pane.is-focus .notes-pane__editor,
+.notes-pane.is-focus .notes-pane__toolbar,
+.notes-pane.is-focus .notes-pane__find,
+.notes-pane.is-focus .notes-pane__list {
+  width: 100%;
+  max-width: calc(var(--writing-measure) + 2 * var(--space-5));
+}
+
+/* Single 44px top rail: the header lives directly in the 44px band with no dead strip above it.
+   When Notes sits at an outer edge where AppChrome floats, reserve that exact width. */
+.app-layout .canvas-view .notes-pane--right:last-child .notes-pane__header,
+.app-layout .canvas-view .notes-pane.is-focus:last-child .notes-pane__header {
+  padding-right: calc(var(--app-chrome-actions-w, 108px) + var(--space-4));
+}
+.app-layout .canvas-view .notes-pane--right:last-child .notes-pane__header-actions,
+.app-layout .canvas-view .notes-pane.is-focus:last-child .notes-pane__header-actions {
+  padding-right: var(--space-2);
+  border-right: 1px solid var(--divider);
+}
+.app-layout:not(.app-layout--nav-open) .canvas-view .notes-pane--left .notes-pane__header,
+.app-layout:not(.app-layout--nav-open) .canvas-view .notes-pane.is-focus .notes-pane__header {
+  padding-left: calc(var(--app-chrome-left-w, 140px) + var(--space-3));
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+
+.notes-pane__header {
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--app-chrome-height);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: 1px solid var(--divider);
+  font-family: var(--font-ui);
+}
+
+.notes-pane__crumbs {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--text-tertiary);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  -webkit-app-region: no-drag;
+}
+
+.notes-pane__crumb {
+  flex-shrink: 0;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+.notes-pane__crumb:hover { background: var(--surface-hover); color: var(--text-primary); }
+
+.notes-pane__crumb-current {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.notes-pane__header-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+
+.notes-pane__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--icon-button);
+  height: var(--icon-button);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+  -webkit-app-region: no-drag;
+}
+.notes-pane__icon:hover { background: var(--surface-hover); color: var(--text-primary); }
+.notes-pane__icon[aria-expanded="true"],
+.notes-pane__icon[aria-pressed="true"] { background: var(--surface-active); color: var(--text-primary); }
+.notes-pane__icon svg { display: block; }
+
+.notes-pane__more { position: relative; }
+
+.notes-pane__menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+}
+.app-layout .canvas-view .notes-pane--right:last-child .notes-pane__menu,
+.app-layout .canvas-view .notes-pane.is-focus:last-child .notes-pane__menu {
+  left: 0;
+  right: auto;
+}
+
+.notes-pane__menu-item {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  text-align: left;
+  cursor: pointer;
+}
+.notes-pane__menu-item:hover { background: var(--surface-hover); }
+
+.notes-pane button:focus { outline: none; }
+.notes-pane button:focus-visible { box-shadow: var(--focus-ring); }
+
+/* ── Body ───────────────────────────────────────────────────────────────── */
+
+.notes-pane__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The canvas doc toolbar's buttons, in chrome tokens. */
+.notes-pane__toolbar {
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--divider);
+}
+
+.notes-pane__toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.notes-pane__toolbar-group + .notes-pane__toolbar-group {
+  padding-left: var(--space-1);
+  border-left: 1px solid var(--divider);
+}
+
+.notes-pane__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h-compact);
+  height: var(--control-h-compact);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.notes-pane__tool:hover { background: var(--surface-hover); color: var(--text-primary); }
+.notes-pane__tool[aria-pressed="true"] { background: var(--action-wash); color: var(--text-primary); }
+.notes-pane__tool svg { display: block; }
+
+.notes-pane__editor {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/*
+ * The note itself. Typography, headings, lists, checkboxes, quotes, code,
+ * marks, and rules come from writing.css (.text-document-content) so Notes
+ * and Canvas Documents stay locked to one stylesheet. This block sets only
+ * the pane's outer measure, padding, and font-family switch.
+ */
+.notes-pane .notes-editor {
+  box-sizing: border-box;
+  min-height: 100%;
+  max-width: calc(var(--writing-measure) + 2 * var(--space-5));
+  padding: var(--space-5) var(--space-5) var(--space-8);
+  font-family: var(--font-ui);
+  font-size: var(--writing-size);
+  line-height: var(--writing-leading);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.notes-pane__editor[data-font="serif"] .notes-editor { font-family: var(--font-content); --weight-heading: var(--weight-regular); }
+.notes-pane__editor[data-font="mono"] .notes-editor { font-family: var(--font-mono); }
+
+.notes-pane .notes-editor p.is-editor-empty:first-child::before { color: var(--text-placeholder); }
+.notes-pane .notes-editor ::selection {
+  background: var(--selection-note-bg);
+  color: inherit;
+}
+
+/* The font switch shows "Aa" in the note's own family. */
+.notes-pane__tool--font {
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+.notes-pane__tool--font[data-font="serif"] { font-family: var(--font-content); }
+.notes-pane__tool--font[data-font="mono"] { font-family: var(--font-mono); }
+
+.notes-pane__empty {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  list-style: none;
+}
+
+/* ── List ───────────────────────────────────────────────────────────────── */
+
+.notes-pane__find {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+}
+
+.notes-pane__search {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-chrome);
+  color: var(--text-tertiary);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+.notes-pane__search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  outline: none;
+}
+.notes-pane__search input::placeholder { color: var(--text-placeholder); }
+.notes-pane__search:focus-within {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  box-shadow: var(--focus-ring);
+}
+
+.notes-pane__chips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-chrome);
+}
+
+.notes-pane__chip {
+  height: 26px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: 1;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.notes-pane__chip:hover {
+  color: var(--text-primary);
+}
+.notes-pane__chip[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.notes-pane__list {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-3);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.notes-pane__section-label {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-label);
+}
+
+.notes-pane__row {
+  position: relative;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.notes-pane__row + .notes-pane__row {
+  margin-top: 2px;
+}
+.notes-pane__row:hover { background: var(--surface-hover); }
+.notes-pane__row--journal {
+  margin-bottom: var(--space-2);
+  background: var(--surface-chrome);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+}
+.notes-pane__row--journal:hover {
+  background: var(--surface-active);
+}
+
+.notes-pane__row-open {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon title kind"
+    ". text text";
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: 3px;
+  width: 100%;
+  padding: 10px var(--space-3);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-pane__row-icon {
+  grid-area: icon;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: var(--text-secondary);
+}
+.notes-pane__row-icon--journal { color: var(--writing-accent); }
+.notes-pane__row-icon--doc { color: var(--status-ok); }
+.notes-pane__row-icon--card { color: var(--canvas-selected); }
+.notes-pane__row-icon--sticky { color: var(--link); }
+.notes-pane__row-icon--text { color: var(--text-secondary); }
+
+.notes-pane__row-kind {
+  grid-area: kind;
+  justify-self: end;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-chrome);
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  font-weight: var(--weight-medium);
+  transition: opacity var(--transition-fast);
+}
+.notes-pane__row--journal .notes-pane__row-kind {
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+.notes-pane__row:hover .notes-pane__row-kind,
+.notes-pane__row:has(.notes-pane__row-show:focus-visible) .notes-pane__row-kind {
+  opacity: 0;
+}
+
+.notes-pane__row-title {
+  grid-area: title;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  font-weight: var(--weight-medium);
+  color: var(--text-primary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.notes-pane__row-text {
+  grid-area: text;
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.notes-pane__row-show {
+  position: absolute;
+  top: 7px;
+  right: var(--space-2);
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+.notes-pane__row:hover .notes-pane__row-show,
+.notes-pane__row-show:focus-visible { opacity: 1; }
+.notes-pane__row-show:hover { color: var(--text-primary); border-color: var(--border-strong); }
+
+.notes-pane__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--divider);
+}
+
+.notes-pane__new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-h-compact);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+.notes-pane__new:hover { background: var(--surface-hover); color: var(--text-primary); }
+
+.notes-pane__kbd {
+  padding: 2px 5px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-xs);
+  background: var(--surface-chrome);
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+}
+
+@media (max-width: 700px) {
+  .notes-pane {
+    flex-basis: min(var(--notes-pane-width), 85%);
+    width: min(var(--notes-pane-width), 85%);
+  }
+}
+
+/* ── Dictation ──────────────────────────────────────────────────────────── */
+/* Status and the live words' style live in dictation-pill.css; here only the mic. */
+
+.notes-pane__toolbar-group--end { margin-left: auto; }
+.notes-pane__mic.is-live,
+.notes-pane__mic.is-live:hover {
+  background: var(--surface-active);
+  color: var(--text-primary);
+}
+.notes-pane__mic:disabled { cursor: default; opacity: 0.5; }

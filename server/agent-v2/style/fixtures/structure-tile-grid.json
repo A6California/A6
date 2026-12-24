@@ -1,0 +1,232 @@
+{
+  "format": 1,
+  "id": "pocket-tiles",
+  "name": "Pocket Tiles",
+  "about": "A playful, poster-like grid of small colourful cards, each with its own type voice, held together by a clean neutral frame. It suits principle lists, manifestos and pocket guides.",
+  "confidence": "medium",
+  "sources": [],
+  "page": {
+    "orientation": "portrait",
+    "aspect": "1:1",
+    "series": false
+  },
+  "palette": {
+    "paper": "#F2EFE9",
+    "ink": "#111111",
+    "muted": "#6B6B6B",
+    "surface": "#E9E5DC",
+    "rule": "#DDD9D0",
+    "accents": [
+      "#2A4FB8",
+      "#E8702A",
+      "#D92B2B",
+      "#F0908A",
+      "#6DB57A",
+      "#A9D3EE",
+      "#F2E27A",
+      "#4F7FB5"
+    ]
+  },
+  "type": {
+    "display": {
+      "family": "sans",
+      "character": "bold neo-grotesque with tight tracking, Inter-like",
+      "weight": 700,
+      "case": "title",
+      "tracking": -0.04,
+      "scale": 4.2,
+      "italic": false,
+      "tone": "ink"
+    },
+    "heading": {
+      "family": "sans",
+      "character": "bold grotesque; swaps per tile to condensed high-contrast serif, uppercase sans or tight sans",
+      "weight": 700,
+      "case": "title",
+      "tracking": -0.02,
+      "scale": 2.2,
+      "italic": false,
+      "tone": "accent"
+    },
+    "body": {
+      "family": "sans",
+      "character": "small neutral grotesque, sometimes a mono or serif italic on certain tiles",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": 0,
+      "scale": 1,
+      "italic": false,
+      "tone": "ink"
+    },
+    "label": {
+      "family": "sans",
+      "character": "light thin numerals at tile top-right, tiny caps in the footer",
+      "weight": 300,
+      "case": "upper",
+      "tracking": 0.05,
+      "scale": 1.6,
+      "italic": false,
+      "tone": "muted"
+    },
+    "emphasis": {
+      "family": "serif",
+      "character": "condensed high-contrast Didone serif, often italic for tile body",
+      "weight": 400,
+      "case": "upper",
+      "tracking": -0.02,
+      "scale": 2.6,
+      "italic": false,
+      "tone": "ink"
+    }
+  },
+  "grid": {
+    "columns": 5,
+    "margin": 0.07,
+    "gutter": 0.01,
+    "align": "left"
+  },
+  "spacing": {
+    "density": "balanced",
+    "unit": 0.015
+  },
+  "hierarchy": [
+    "title",
+    "subtitle",
+    "tile grid",
+    "tile numeral",
+    "tile headline",
+    "tile body",
+    "footer wordmark"
+  ],
+  "line": {
+    "weight": "hairline",
+    "character": "clean",
+    "corners": "square"
+  },
+  "motifs": [
+    {
+      "id": "tile-numeral",
+      "role": "tile number",
+      "description": "Large thin two-digit numeral in a lighter tint of the tile colour, in the top-right corner of each tile",
+      "position": "top-right of tile",
+      "repeats": true
+    },
+    {
+      "id": "pocket-tile",
+      "role": "card",
+      "description": "Portrait rectangular tile with a flat saturated or pastel fill, slight paper grain or crease texture and square corners",
+      "position": "grid",
+      "repeats": true
+    },
+    {
+      "id": "footer",
+      "role": "footer",
+      "description": "Small wordmark and tagline at bottom left, edition note at bottom right, above a hairline rule",
+      "position": "bottom",
+      "repeats": false
+    },
+    {
+      "id": "eyebrow",
+      "role": "eyebrow",
+      "description": "Tiny caps line above the title",
+      "position": "top-left",
+      "repeats": false
+    }
+  ],
+  "diagrams": {
+    "preferred": [
+      "none"
+    ],
+    "look": "No diagrams. Typography on coloured tiles carries the content."
+  },
+  "imagery": "none",
+  "illustration": {
+    "use": false,
+    "brief": "",
+    "palette": [],
+    "size": "spot"
+  },
+  "variation": "Every tile changes its background colour, typeface voice (serif, condensed serif, uppercase sans, mono, italic), alignment and headline scale, while the numeral, portrait ratio, margins and small body text stay constant.",
+  "avoid": [
+    "dark page background",
+    "rounded corners or shadows on tiles",
+    "photography",
+    "more than one typeface voice inside a single tile",
+    "ornamental borders",
+    "using the neutral frame colour inside tiles"
+  ],
+  "notes": [],
+  "structure": {
+    "type": "stack",
+    "gap": "l",
+    "padding": "page",
+    "children": [
+      {
+        "type": "text",
+        "role": "label",
+        "text": "Tiny eyebrow"
+      },
+      {
+        "type": "text",
+        "role": "title",
+        "text": "Large guide title, 5-6 words"
+      },
+      {
+        "type": "text",
+        "role": "subtitle",
+        "text": "One-line subtitle, about 12 words."
+      },
+      {
+        "type": "grid",
+        "columns": 5,
+        "gap": "xs",
+        "children": [
+          {
+            "type": "stack",
+            "repeat": 15,
+            "gap": "s",
+            "padding": "s",
+            "justify": "space-between",
+            "fill": "accent",
+            "children": [
+              {
+                "type": "text",
+                "role": "numeral",
+                "text": "01"
+              },
+              {
+                "type": "text",
+                "role": "heading",
+                "text": "Short headline, 3 words"
+              },
+              {
+                "type": "text",
+                "role": "body",
+                "text": "Two-sentence tile body, about 20 words."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "rule"
+      },
+      {
+        "type": "row",
+        "justify": "space-between",
+        "children": [
+          {
+            "type": "text",
+            "role": "caption",
+            "text": "Footer wordmark"
+          },
+          {
+            "type": "text",
+            "role": "caption",
+            "text": "Edition note"
+          }
+        ]
+      }
+    ]
+  }
+}

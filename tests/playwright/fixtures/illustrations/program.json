@@ -1,0 +1,183 @@
+{
+  "steps": [
+    {
+      "op": "composeStyledPages",
+      "styleId": "mint-invitation",
+      "format": "poster",
+      "pages": [
+        {
+          "blocks": [
+            {
+              "type": "eyebrow",
+              "text": "Invitation"
+            },
+            {
+              "type": "title",
+              "text": "The Kiln Room opens its doors for one long evening of firing, glaze tests and good conversation."
+            },
+            {
+              "type": "image",
+              "subject": "a fox in an apron carrying a freshly glazed vase",
+              "caption": "Bring a pot, take a pot",
+              "beside": "Saturday 14 November, 17:00 to 22:00. The Kiln Room, 41 Mill Lane. Wood-fired pizza from the studio oven.",
+              "src": "fixture:mint-invitation-1.png",
+              "aspect": 0.786
+            },
+            {
+              "type": "rule"
+            },
+            {
+              "type": "image",
+              "subject": "a small dog sitting next to a stack of clay bowls",
+              "caption": "Dogs welcome",
+              "beside": "Reply to hello@kilnroom.studio by 7 November so we can save you a shelf in the kiln.",
+              "src": "fixture:mint-invitation-2.png",
+              "aspect": 1.19
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": "composeStyledPages",
+      "styleId": "quiet-editorial",
+      "format": "postcard",
+      "footer": "Kiln Notes",
+      "tagline": "A studio field guide",
+      "pages": [
+        {
+          "blocks": [
+            {
+              "type": "title",
+              "text": "Study the Firing"
+            },
+            {
+              "type": "image",
+              "subject": "a kiln with a small flame",
+              "beside": "Every firing leaves clues. You improve faster when you read the kiln, not just the pots.",
+              "src": "fixture:quiet-editorial-3.png",
+              "aspect": 0.702
+            },
+            {
+              "type": "list",
+              "label": "How to use it",
+              "items": [
+                "Log every firing with cones and notes.",
+                "Photograph the shelves before unloading.",
+                "Change one variable at a time."
+              ]
+            },
+            {
+              "type": "inline",
+              "label": "Useful for",
+              "text": "Glaze tests, new clay bodies, kiln upgrades."
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "title",
+              "text": "Catch the Crack"
+            },
+            {
+              "type": "image",
+              "subject": "a cracked vase",
+              "beside": "A crack is a record of stress. Find when it happened before you change the glaze.",
+              "src": "fixture:quiet-editorial-4.png",
+              "aspect": 0.695
+            },
+            {
+              "type": "list",
+              "label": "How to use it",
+              "items": [
+                "Check whether the crack edge is glazed.",
+                "Slow the cool through 573 \u00b0C.",
+                "Note where the pot sat on the shelf."
+              ]
+            },
+            {
+              "type": "inline",
+              "label": "Useful for",
+              "text": "Dunting, shivering, plate warping."
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "title",
+              "text": "Look Closer"
+            },
+            {
+              "type": "image",
+              "subject": "a magnifying glass",
+              "beside": "Pinholes, crawling and bloating each point to a different cause.",
+              "src": "fixture:quiet-editorial-5.png",
+              "aspect": 0.886
+            },
+            {
+              "type": "list",
+              "label": "How to use it",
+              "items": [
+                "Use a loupe on the worst pot.",
+                "Compare it with the best pot from the same shelf.",
+                "Write one sentence about the difference."
+              ]
+            },
+            {
+              "type": "inline",
+              "label": "Useful for",
+              "text": "Glaze faults, studio critiques."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": "composeStyledPages",
+      "styleId": "pocket-poster",
+      "format": "postcard",
+      "pages": [
+        {
+          "blocks": [
+            {
+              "type": "title",
+              "text": "Fire slow."
+            },
+            {
+              "type": "image",
+              "subject": "a thermometer",
+              "size": "spot",
+              "src": "fixture:pocket-poster-6.png",
+              "aspect": 0.266
+            },
+            {
+              "type": "lede",
+              "text": "Most cracks are made in the last hour of cooling."
+            }
+          ]
+        },
+        {
+          "blocks": [
+            {
+              "type": "title",
+              "text": "Test small."
+            },
+            {
+              "type": "image",
+              "subject": "three small test tiles",
+              "size": "spot",
+              "src": "fixture:pocket-poster-7.png",
+              "aspect": 1.439
+            },
+            {
+              "type": "lede",
+              "text": "A tile costs a minute. A shelf of pots costs a month."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

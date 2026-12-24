@@ -1,0 +1,1016 @@
+{
+  "about": "Scripted turns for the correction counters (server/agent-v2/loop.test.js). `before` is what the loop returned and left in the conversation before it counted corrections (commit 8bba6c4d): the counters must not change it. `corrections` is what the loop must count, written by hand.",
+  "turns": [
+    {
+      "name": "a plain answer",
+      "user": "what is a good name for this project?",
+      "tools": [
+        "update_shape"
+      ],
+      "replies": [
+        {
+          "content": "Call it Harbor.",
+          "toolCalls": []
+        }
+      ],
+      "before": {
+        "content": "Call it Harbor.",
+        "rounds": 1,
+        "toolsUsed": [],
+        "messages": [
+          {
+            "role": "user",
+            "content": "what is a good name for this project?"
+          }
+        ]
+      },
+      "corrections": {}
+    },
+    {
+      "name": "a promise with no tool call, then the change",
+      "user": "move the image to the left",
+      "tools": [
+        "update_shape"
+      ],
+      "replies": [
+        {
+          "content": "I'll move it now.",
+          "toolCalls": [],
+          "streamed": true
+        },
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "u1",
+              "name": "update_shape",
+              "arguments": {
+                "id": "img"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Moved.",
+          "toolCalls": []
+        }
+      ],
+      "results": {
+        "update_shape": {
+          "updated": "img",
+          "confirmed": true
+        }
+      },
+      "before": {
+        "content": "I'll move it now.\n\nMoved.",
+        "rounds": 3,
+        "toolsUsed": [
+          "update_shape"
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "move the image to the left"
+          },
+          {
+            "role": "assistant",
+            "content": "I'll move it now."
+          },
+          {
+            "role": "user",
+            "content": "System correction: your previous reply promised or described a canvas change but did not call any tools.\nOnly canvas tool calls change the board.\nUse the scene already in context and call a mutation tool now. Only call observe_canvas after a mutation fails or if the prompt scene was truncated.\nDo not narrate the plan. Do not claim completion until a mutation tool has returned."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "u1",
+                "type": "function",
+                "function": {
+                  "name": "update_shape",
+                  "arguments": "{\"id\":\"img\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "u1",
+            "content": "{\"ok\":true,\"landed\":true,\"updated\":\"img\",\"confirmed\":true}"
+          }
+        ]
+      },
+      "corrections": {
+        "board_change_round_forced": 1,
+        "streamed_text_kept_as_preamble": 1
+      }
+    },
+    {
+      "name": "a promise that never becomes a tool call",
+      "user": "add 10 sticky notes under each headline",
+      "tools": [
+        "update_shape"
+      ],
+      "replies": [
+        {
+          "content": "I will add the sticky notes now.",
+          "toolCalls": []
+        }
+      ],
+      "before": {
+        "content": "I couldn't complete that canvas change because no canvas tool call was produced. Please try again.",
+        "rounds": 3,
+        "toolsUsed": [],
+        "messages": [
+          {
+            "role": "user",
+            "content": "add 10 sticky notes under each headline"
+          },
+          {
+            "role": "assistant",
+            "content": "I will add the sticky notes now."
+          },
+          {
+            "role": "user",
+            "content": "System correction: your previous reply promised or described a canvas change but did not call any tools.\nOnly canvas tool calls change the board.\nUse the scene already in context and call a mutation tool now. Only call observe_canvas after a mutation fails or if the prompt scene was truncated.\nDo not narrate the plan. Do not claim completion until a mutation tool has returned."
+          },
+          {
+            "role": "assistant",
+            "content": "I will add the sticky notes now."
+          },
+          {
+            "role": "user",
+            "content": "System correction: your previous reply promised or described a canvas change but did not call any tools.\nOnly canvas tool calls change the board.\nUse the scene already in context and call a mutation tool now. Only call observe_canvas after a mutation fails or if the prompt scene was truncated.\nDo not narrate the plan. Do not claim completion until a mutation tool has returned."
+          }
+        ]
+      },
+      "corrections": {
+        "board_change_round_forced": 2,
+        "board_change_fail_closed": 1
+      }
+    },
+    {
+      "name": "a completion claim kept through the forced rounds, then a rewrite",
+      "user": "move the image to the left",
+      "tools": [
+        "update_shape"
+      ],
+      "replies": [
+        {
+          "content": "I moved the image to the left.",
+          "toolCalls": []
+        },
+        {
+          "content": "I moved the image to the left.",
+          "toolCalls": []
+        },
+        {
+          "content": "I moved the image to the left.",
+          "toolCalls": []
+        },
+        {
+          "content": "Which image do you mean?",
+          "toolCalls": []
+        }
+      ],
+      "before": {
+        "content": "Which image do you mean?",
+        "rounds": 4,
+        "toolsUsed": [],
+        "messages": [
+          {
+            "role": "user",
+            "content": "move the image to the left"
+          },
+          {
+            "role": "assistant",
+            "content": "I moved the image to the left."
+          },
+          {
+            "role": "user",
+            "content": "System correction: your previous reply promised or described a canvas change but did not call any tools.\nOnly canvas tool calls change the board.\nUse the scene already in context and call a mutation tool now. Only call observe_canvas after a mutation fails or if the prompt scene was truncated.\nDo not narrate the plan. Do not claim completion until a mutation tool has returned."
+          },
+          {
+            "role": "assistant",
+            "content": "I moved the image to the left."
+          },
+          {
+            "role": "user",
+            "content": "System correction: your previous reply promised or described a canvas change but did not call any tools.\nOnly canvas tool calls change the board.\nUse the scene already in context and call a mutation tool now. Only call observe_canvas after a mutation fails or if the prompt scene was truncated.\nDo not narrate the plan. Do not claim completion until a mutation tool has returned."
+          },
+          {
+            "role": "assistant",
+            "content": "I moved the image to the left."
+          },
+          {
+            "role": "user",
+            "content": "System correction: a safety check flagged your last reply as claiming a board change (placed, moved, done, updated) but no board-write tool returned a result this turn.\nThat can be a mismatch — you may have been summarizing, advising, or referring to work that already happened.\nRewrite the user-facing message yourself. You decide:\n- Keep useful analysis, research, or advice.\n- Only claim you changed the board if a tool result in this turn confirms it.\n- If nothing was written to the board, say what you actually found or think, and ask whether to place it.\n- You may call a board-write tool now if the user asked for an artifact and you have not placed it yet.\nDo not mention tools, turns, safety checks, or this correction. Do not use a stock refusal sentence."
+          }
+        ]
+      },
+      "corrections": {
+        "board_change_round_forced": 2,
+        "claim_rewrite_asked_after_forced_rounds": 1,
+        "em_rewrite_published": 1
+      }
+    },
+    {
+      "name": "a presence claim with a look available",
+      "user": "is my pricing note still around?",
+      "tools": [
+        "observe_canvas"
+      ],
+      "replies": [
+        {
+          "content": "Yes — your pricing note is still there.",
+          "toolCalls": []
+        },
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "o1",
+              "name": "observe_canvas",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "It is not on the board any more.",
+          "toolCalls": []
+        }
+      ],
+      "results": {
+        "observe_canvas": {
+          "shapeCount": 0,
+          "shapes": []
+        }
+      },
+      "before": {
+        "content": "It is not on the board any more.",
+        "rounds": 3,
+        "toolsUsed": [
+          "observe_canvas"
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "is my pricing note still around?"
+          },
+          {
+            "role": "assistant",
+            "content": "Yes — your pricing note is still there."
+          },
+          {
+            "role": "user",
+            "content": "System correction: your previous reply asserted an artifact is on the board without verifying the live scene.\nChat history and Portrait are not proof of current inventory.\nCall observe_canvas now. Only claim an artifact is present after the live scene (or this turn's create/edit tool result) confirms it.\nIf it is missing, say so plainly — do not invent inventory to match the conversation."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "o1",
+                "type": "function",
+                "function": {
+                  "name": "observe_canvas",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "o1",
+            "content": "{\"shapeCount\":0,\"shapes\":[]}"
+          }
+        ]
+      },
+      "corrections": {
+        "presence_look_forced": 1
+      }
+    },
+    {
+      "name": "a presence claim with no look available",
+      "user": "is my pricing note still around?",
+      "tools": [
+        "update_shape"
+      ],
+      "replies": [
+        {
+          "content": "Yes — your pricing note is still there.",
+          "toolCalls": []
+        }
+      ],
+      "before": {
+        "content": "I don't see that on the board from the current scene — want me to look again or recreate it?",
+        "rounds": 1,
+        "toolsUsed": [],
+        "messages": [
+          {
+            "role": "user",
+            "content": "is my pricing note still around?"
+          }
+        ]
+      },
+      "corrections": {
+        "presence_claim_replaced": 1
+      }
+    },
+    {
+      "name": "an ask for outside evidence",
+      "user": "search the web for AI news",
+      "tools": [
+        "web_search",
+        "update_shape"
+      ],
+      "replies": [
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "s1",
+              "name": "web_search",
+              "arguments": {
+                "query": "AI news"
+              }
+            }
+          ]
+        },
+        {
+          "content": "Three stories stand out today.",
+          "toolCalls": []
+        }
+      ],
+      "results": {
+        "web_search": {
+          "oneLiner": "AI news",
+          "sources": [
+            {
+              "title": "A paper",
+              "url": "https://example.com/paper"
+            }
+          ]
+        }
+      },
+      "before": {
+        "content": "Three stories stand out today.",
+        "rounds": 2,
+        "toolsUsed": [
+          "web_search"
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "search the web for AI news"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "s1",
+                "type": "function",
+                "function": {
+                  "name": "web_search",
+                  "arguments": "{\"query\":\"AI news\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "s1",
+            "content": "{\"oneLiner\":\"AI news\",\"sources\":[{\"title\":\"A paper\",\"url\":\"https://example.com/paper\"}]}"
+          },
+          {
+            "role": "user",
+            "content": "System evidence instruction: the user asked for fresh outside evidence.\nIn your next reply or canvas artifact, name at least one retrieved source and state what idea or challenge it contributed.\nDo not use the search silently or turn it into generic brainstorming. Only cite sources returned by the tool."
+          }
+        ]
+      },
+      "corrections": {
+        "external_evidence_round_forced": 1,
+        "outside_source_note": 1
+      }
+    },
+    {
+      "name": "an ask about earlier work",
+      "user": "Did we talk yesterday?",
+      "tools": [
+        "search_workspace"
+      ],
+      "replies": [
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "q1",
+              "name": "search_workspace",
+              "arguments": {
+                "queries": [
+                  "yesterday"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "content": "Yes, about the deck.",
+          "toolCalls": []
+        }
+      ],
+      "results": {
+        "search_workspace": {
+          "results": [
+            {
+              "board": "Deck",
+              "text": "the deck came together"
+            }
+          ]
+        }
+      },
+      "before": {
+        "content": "Yes, about the deck.",
+        "rounds": 2,
+        "toolsUsed": [
+          "search_workspace"
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "Did we talk yesterday?"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "q1",
+                "type": "function",
+                "function": {
+                  "name": "search_workspace",
+                  "arguments": "{\"queries\":[\"yesterday\"]}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "q1",
+            "content": "{\"results\":[{\"board\":\"Deck\",\"text\":\"the deck came together\"}]}"
+          },
+          {
+            "role": "user",
+            "content": "System evidence instruction: the user asked about their own earlier work.\nTreat exact phrase matches as only one lead. If the first search is sparse, broaden to the underlying concepts and nearby language before concluding the topic is new.\nConversations are saved per board: canvas_bash reads what was actually said on another board (/canvases/conversations); memory holds only what was chosen to be saved.\nDo not claim that no other references exist from a text search alone. Images, PDFs, and unindexed content may still hold relevant material; name the searched scope and limits.\nGround a short episode in the two or three strongest canvas names, dates, or excerpts you actually found, and label interpretation as inference.\nEnd an open-ended reconnecting answer with one focused question that helps the user choose what to resume."
+          }
+        ]
+      },
+      "corrections": {
+        "workspace_evidence_round_forced": 1,
+        "earlier_work_note": 1
+      }
+    },
+    {
+      "name": "looking again and again at a board already in the prompt",
+      "user": "what does page one say?",
+      "tools": [
+        "observe_canvas"
+      ],
+      "opts": {
+        "sceneContext": {
+          "summaryComplete": true
+        }
+      },
+      "replies": [
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "o1",
+              "name": "observe_canvas",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "o2",
+              "name": "observe_canvas",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "o3",
+              "name": "observe_canvas",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "The plan says ship Friday.",
+          "toolCalls": []
+        }
+      ],
+      "results": {
+        "observe_canvas": {
+          "shapeCount": 1
+        }
+      },
+      "before": {
+        "content": "The plan says ship Friday.",
+        "rounds": 4,
+        "toolsUsed": [
+          "observe_canvas",
+          "observe_canvas",
+          "observe_canvas"
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "what does page one say?"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "o1",
+                "type": "function",
+                "function": {
+                  "name": "observe_canvas",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "o1",
+            "content": "{\"repeat\":true,\"note\":\"You already have this look, and nothing has changed since: use what you read (or the scene in your prompt). To see more, read a page with `within` or items in full with `shapeIds`, or make the change.\"}"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "o2",
+                "type": "function",
+                "function": {
+                  "name": "observe_canvas",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "o2",
+            "content": "{\"repeat\":true,\"note\":\"You already have this look, and nothing has changed since: use what you read (or the scene in your prompt). To see more, read a page with `within` or items in full with `shapeIds`, or make the change.\"}"
+          },
+          {
+            "role": "user",
+            "content": "System correction: you have already observed the canvas this turn and the current scene is in your context.\nStop calling observe_canvas. Either make the change now with a canvas tool (e.g. update_shape, edit_shape_content, create_shape) or give your final written response.\nDo not narrate what you are about to do — act, or answer."
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "o3",
+                "type": "function",
+                "function": {
+                  "name": "observe_canvas",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "o3",
+            "content": "{\"repeat\":true,\"note\":\"You already have this look, and nothing has changed since: use what you read (or the scene in your prompt). To see more, read a page with `within` or items in full with `shapeIds`, or make the change.\"}"
+          }
+        ]
+      },
+      "corrections": {
+        "repeat_look_note": 3,
+        "observe_spin_stop": 1
+      }
+    },
+    {
+      "name": "the same looks on the thin harness (empowered)",
+      "user": "what does page one say?",
+      "tools": [
+        "observe_canvas"
+      ],
+      "opts": {
+        "sceneContext": {
+          "summaryComplete": true
+        },
+        "thinHarness": true
+      },
+      "replies": [
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "o1",
+              "name": "observe_canvas",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "o2",
+              "name": "observe_canvas",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "o3",
+              "name": "observe_canvas",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "The plan says ship Friday.",
+          "toolCalls": []
+        }
+      ],
+      "results": {
+        "observe_canvas": {
+          "shapeCount": 1
+        }
+      },
+      "before": {
+        "content": "The plan says ship Friday.",
+        "rounds": 4,
+        "toolsUsed": [
+          "observe_canvas",
+          "observe_canvas",
+          "observe_canvas"
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "what does page one say?"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "o1",
+                "type": "function",
+                "function": {
+                  "name": "observe_canvas",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "o1",
+            "content": "{\"repeat\":true,\"note\":\"You already have this look, and nothing has changed since: use what you read (or the scene in your prompt). To see more, read a page with `within` or items in full with `shapeIds`, or make the change.\"}"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "o2",
+                "type": "function",
+                "function": {
+                  "name": "observe_canvas",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "o2",
+            "content": "{\"repeat\":true,\"note\":\"You already have this look, and nothing has changed since: use what you read (or the scene in your prompt). To see more, read a page with `within` or items in full with `shapeIds`, or make the change.\"}"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "o3",
+                "type": "function",
+                "function": {
+                  "name": "observe_canvas",
+                  "arguments": "{}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "o3",
+            "content": "{\"repeat\":true,\"note\":\"You already have this look, and nothing has changed since: use what you read (or the scene in your prompt). To see more, read a page with `within` or items in full with `shapeIds`, or make the change.\"}"
+          }
+        ]
+      },
+      "corrections": {
+        "repeat_look_note": 3
+      }
+    },
+    {
+      "name": "a turn that never stops calling tools",
+      "user": "search the web for AI news",
+      "tools": [
+        "web_search"
+      ],
+      "opts": {
+        "maxRounds": 2
+      },
+      "replies": [
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "s1",
+              "name": "web_search",
+              "arguments": {
+                "query": "a"
+              }
+            }
+          ]
+        }
+      ],
+      "results": {
+        "web_search": {
+          "oneLiner": "More",
+          "sources": []
+        }
+      },
+      "before": {
+        "content": "I hit my step limit before I could finish replying. Ask me to continue if you want me to keep going.",
+        "rounds": 2,
+        "toolsUsed": [
+          "web_search",
+          "web_search"
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "search the web for AI news"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "s1",
+                "type": "function",
+                "function": {
+                  "name": "web_search",
+                  "arguments": "{\"query\":\"a\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "s1",
+            "content": "{\"oneLiner\":\"More\",\"sources\":[]}"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "s1",
+                "type": "function",
+                "function": {
+                  "name": "web_search",
+                  "arguments": "{\"query\":\"a\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "s1",
+            "content": "{\"oneLiner\":\"More\",\"sources\":[]}"
+          }
+        ]
+      },
+      "corrections": {
+        "external_evidence_round_forced": 1,
+        "round_limit_reached": 1
+      }
+    },
+    {
+      "name": "a page capture with no Chromium",
+      "user": "capture example.com for me",
+      "tools": [
+        "capture_page"
+      ],
+      "replies": [
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "c1",
+              "name": "capture_page",
+              "arguments": {
+                "url": "https://example.com"
+              }
+            }
+          ]
+        },
+        {
+          "content": "unused",
+          "toolCalls": []
+        }
+      ],
+      "results": {
+        "capture_page": {
+          "code": "CHROMIUM_MISSING",
+          "error": "Page capture needs Chromium. Run: npx playwright install chromium"
+        }
+      },
+      "before": {
+        "content": "Page capture needs Chromium. Run: npx playwright install chromium",
+        "rounds": 1,
+        "toolsUsed": [
+          "capture_page"
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "capture example.com for me"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "c1",
+                "type": "function",
+                "function": {
+                  "name": "capture_page",
+                  "arguments": "{\"url\":\"https://example.com\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "c1",
+            "content": "{\"code\":\"CHROMIUM_MISSING\",\"error\":\"Page capture needs Chromium. Run: npx playwright install chromium\"}"
+          }
+        ]
+      },
+      "corrections": {
+        "chromium_missing_stop": 1
+      }
+    },
+    {
+      "name": "an edit that fails and names a way to recover",
+      "user": "render the chart",
+      "tools": [
+        "update_shape"
+      ],
+      "replies": [
+        {
+          "content": "",
+          "toolCalls": [
+            {
+              "id": "u1",
+              "name": "update_shape",
+              "arguments": {
+                "id": "chart"
+              }
+            }
+          ]
+        },
+        {
+          "content": "The render failed twice; here is what I have.",
+          "toolCalls": []
+        }
+      ],
+      "results": {
+        "update_shape": {
+          "error": "render failed",
+          "recovery": {
+            "action": "retry_render",
+            "attempt": 1,
+            "maxAttempts": 1
+          },
+          "id": "chart"
+        }
+      },
+      "before": {
+        "content": "The render failed twice; here is what I have.",
+        "rounds": 2,
+        "toolsUsed": [
+          "update_shape"
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": "render the chart"
+          },
+          {
+            "role": "assistant",
+            "content": null,
+            "toolCalls": [
+              {
+                "id": "u1",
+                "type": "function",
+                "function": {
+                  "name": "update_shape",
+                  "arguments": "{\"id\":\"chart\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "toolCallId": "u1",
+            "content": "{\"ok\":false,\"landed\":false,\"reason\":\"render failed\",\"recovery\":{\"action\":\"retry_render\",\"attempt\":1,\"maxAttempts\":1},\"id\":\"chart\",\"confirmed\":false}"
+          },
+          {
+            "role": "user",
+            "content": "[Board check] 0 of 1 edit landed. an item not updated (error: render failed)."
+          },
+          {
+            "role": "user",
+            "content": "System recovery policy: handle this tool failure without asking the human to diagnose mechanics.\n- update_shape: retry only the failed render once (1/1). Failed targets: chart.\nStay within the stated attempt budget. If recovery is exhausted, report exactly what was accepted versus verified and continue only with a genuinely different safe path."
+          }
+        ]
+      },
+      "corrections": {
+        "board_check_line": 1,
+        "tool_recovery_note": 1
+      }
+    },
+    {
+      "name": "an answer the outcome critic says misses the ask",
+      "user": "what is a good name for this project?",
+      "tools": [
+        "update_shape"
+      ],
+      "critic": {
+        "fits": false,
+        "goal": "a name",
+        "produced": "a list",
+        "next": "pick one",
+        "model": "test-model"
+      },
+      "replies": [
+        {
+          "content": "Here are five names.",
+          "toolCalls": []
+        },
+        {
+          "content": "Call it Harbor.",
+          "toolCalls": []
+        }
+      ],
+      "before": {
+        "content": "Call it Harbor.",
+        "rounds": 2,
+        "toolsUsed": [],
+        "messages": [
+          {
+            "role": "user",
+            "content": "what is a good name for this project?"
+          },
+          {
+            "role": "assistant",
+            "content": "Here are five names."
+          },
+          {
+            "role": "user",
+            "content": "Outcome check (A6's critic, not the person): this turn does not yet give the person what they asked for.\nThey expect: a name. What exists now: a list.\nNext: pick one\nDo it now with tools. Keep any reply short; do not apologise at length or describe the critic."
+          }
+        ]
+      },
+      "corrections": {
+        "outcome_critic_send_back": 1
+      }
+    }
+  ]
+}

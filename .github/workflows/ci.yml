@@ -1,0 +1,220 @@
+name: ci
+
+# Pull request push (required check: test): doc-policy + env + LLM-provider checks (~20s).
+#   No Vitest, build or Playwright here: `npm run verify` runs them locally before a
+#   PR goes ready, and agents push ~70 times a day (Depot cap, Nov 2026, docs/CI.md).
+#   Draft PRs run nothing. Marking a PR ready for review runs the check.
+#   Docs-only change: passes after doc-policy + env + LLM-provider checks.
+#   A new push cancels the PR's running check.
+# Vitest, the build and Playwright run nightly on main, on Run workflow, and before every release
+#   (release.yml calls this workflow on the build's commit). main reaches users
+#   only through a release, so every break is caught before it ships.
+#   A nightly failure posts to #a6-ops.
+# Merge queue: the same full suite, if the repo ever gets one (merge_group).
+# Playwright on a PR before merge: Actions → ci → Run workflow on the PR's branch.
+# Budget and rules: docs/CI.md.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+  workflow_dispatch:
+  # release.yml runs the full suite on the commit it is about to ship.
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to test (default: the caller ref)'
+        required: false
+        type: string
+        default: ''
+
+# Every job only reads the repo. Without this block the token gets the repository's default scopes.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lane:
+    # Draft PRs skip CI; ready_for_review runs it (docs/CI.md).
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.lane.outputs.code }}
+      playwright: ${{ steps.lane.outputs.playwright }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - name: Pick lane
+        id: lane
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          code=true; playwright=true
+          # Pull requests skip Playwright; nightly and release runs it (docs/CI.md).
+          [ "$EVENT" = "pull_request" ] && playwright=false
+          if [ "$EVENT" = "pull_request" ] || [ "$EVENT" = "merge_group" ]; then
+            if ! git diff --name-only "$BASE_SHA...$GITHUB_SHA" | grep -qvE '^docs/|\.md$'; then
+              code=false; playwright=false
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "playwright=$playwright" >> "$GITHUB_OUTPUT"
+          echo "code=$code playwright=$playwright"
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: 22
+      - name: New docs must be allowlisted or referenced
+        if: github.event_name == 'pull_request'
+        env:
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node --test scripts/check-doc-policy.test.mjs
+          # GITHUB_SHA is the pull_request merge commit. Its first parent is
+          # the base that merge was built on. pull_request.base.sha can lag
+          # that parent. A three-dot diff from the older SHA includes docs
+          # that landed on main, which this check must not judge.
+          if git rev-parse --verify -q "${GITHUB_SHA}^2" >/dev/null; then
+            BASE_SHA="$(git rev-parse "${GITHUB_SHA}^1")"
+          else
+            BASE_SHA="$(git merge-base "$EVENT_BASE_SHA" "$GITHUB_SHA")"
+          fi
+          echo "doc-policy base=$BASE_SHA event_base=$EVENT_BASE_SHA head=$GITHUB_SHA"
+          node scripts/check-doc-policy.mjs --base "$BASE_SHA" --head "$GITHUB_SHA"
+      # Node-only scripts, so a PR gets them without `npm ci`. `unit` runs them again off PRs.
+      - name: Env vars documented
+        if: github.event_name == 'pull_request'
+        run: npm run check:env
+      - name: Our LLM calls go through OpenRouter (no provider keys of ours; BYOK paths allowed)
+        if: github.event_name == 'pull_request'
+        run: npm run check:llm-providers
+
+  unit:
+    needs: lane
+    # Not on PRs: `npm run verify` runs Vitest and the build locally before ready (docs/CI.md).
+    if: github.event_name != 'pull_request'
+    # 2 CPUs: half the price per minute, and Vitest is not twice as fast on 4 CPUs (docs/CI.md).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check:env
+      - name: Our LLM calls go through OpenRouter (no provider keys of ours; BYOK paths allowed)
+        run: npm run check:llm-providers
+      # The Parakeet test in test/dictation-engine.test.js reads the real speech model (672 MB).
+      # Cached by the manifest that pins its URLs and sha256s, so it downloads once per model change.
+      - name: Cache the dictation speech model
+        id: dictation-cache
+        if: needs.lane.outputs.code == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/a6-dictation-models
+          key: dictation-models-${{ hashFiles('src/runtime/dictation/manifest.js') }}
+      - name: Download the dictation speech model (sha256-checked)
+        if: needs.lane.outputs.code == 'true' && steps.dictation-cache.outputs.cache-hit != 'true'
+        run: A6_DICTATION_MODELS="$HOME/.cache/a6-dictation-models" node bin/a6.js dictation download
+      - run: A6_DICTATION_MODELS="$HOME/.cache/a6-dictation-models" npm test
+        if: needs.lane.outputs.code == 'true'
+      # The production bundle the Mac app ships (dist/). Tests and Playwright use Vite dev,
+      # and most PRs no longer pack the Mac app, so this catches a broken build before merge.
+      - name: Production web build (what A6.app ships)
+        run: npm run build
+        if: needs.lane.outputs.code == 'true'
+
+  playwright:
+    needs: lane
+    if: needs.lane.outputs.playwright == 'true'
+    # Depot, 4 CPUs: each shard runs 2 Playwright workers in parallel across 3 shards (~3x faster wall clock).
+    # 2-CPU shards cost the same here (they run about 2x slower), so keep 4 CPUs (docs/CI.md).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Specs using helpers/ownRuntime.js serve the built dist/ bundle.
+      - name: Build dist for runtime specs
+        run: npm run build
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
+      - name: Install Playwright Chromium (browser + OS deps)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install Playwright OS deps (cached browser)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Run Playwright shard ${{ matrix.shard }}/3
+        id: browser-specs
+        run: npx playwright test --shard=${{ matrix.shard }}/3
+        env:
+          CI: true
+      # A red browser spec used to leave one log line. Keep what Playwright wrote
+      # (a picture of the page, trace on retry, and its error file) so the failure can be read.
+      - name: Keep the evidence when a browser spec fails
+        if: failure() && steps.browser-specs.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-spec-failure-${{ github.run_id }}-${{ github.run_attempt }}-shard-${{ matrix.shard }}
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Required status check on main (keeps exact context name "test").
+  test:
+    needs: [lane, unit, playwright]
+    # !cancelled(), not always(): a run cancelled by a newer push skips this check
+    # instead of posting a red `test`, which also turns off auto-merge.
+    # Skipped on drafts, like the rest of the run.
+    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      LANE: ${{ needs.lane.result }}
+      UNIT: ${{ needs.unit.result }}
+      PLAYWRIGHT: ${{ needs.playwright.result }}
+      EXPECT_PLAYWRIGHT: ${{ needs.lane.outputs.playwright }}
+      EVENT: ${{ github.event_name }}
+    steps:
+      - name: Verify required lanes
+        run: |
+          echo "lane=$LANE unit=$UNIT playwright=$PLAYWRIGHT expect_playwright=$EXPECT_PLAYWRIGHT"
+          [ "$LANE" = "success" ] || exit 1
+          if [ "$EVENT" = "pull_request" ]; then
+            [ "$UNIT" = "skipped" ] || [ "$UNIT" = "success" ] || exit 1
+          else
+            [ "$UNIT" = "success" ] || exit 1
+          fi
+          if [ "$EXPECT_PLAYWRIGHT" = "true" ]; then
+            [ "$PLAYWRIGHT" = "success" ] || exit 1
+          else
+            [ "$PLAYWRIGHT" = "skipped" ] || [ "$PLAYWRIGHT" = "success" ] || exit 1
+          fi

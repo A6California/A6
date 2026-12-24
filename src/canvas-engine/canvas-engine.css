@@ -1,0 +1,2385 @@
+/**
+ * A6 Canvas Engine — Styles
+ *
+ * All CSS for the native canvas engine lives here.
+ * Uses A6 design tokens from App.css where possible (--nce-canvas-shape-* for document/note/text elevation).
+ * No !important fights — we own the entire DOM tree.
+ */
+
+/* ── Root Container ──────────────────────────────────────────────────────────── */
+
+.nce-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-canvas-bg, #F5F5F5);
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  contain: strict;
+}
+
+.nce-root:focus {
+  outline: none;
+}
+
+/*
+ * Hand tool: override shape cursors so pan mode reads as grab, not select.
+ * Draw / highlight / eraser tools: override shape cursors so ink mode reads as drawing, not editing.
+ * Comment aim (Option held, or the Comment tool): the bubble cursor has to show on a
+ * note, image, or shape, and on the selection box that sits on top of them. Those
+ * paint their own cursor, which used to hide the bubble everywhere except empty canvas.
+ * Uses inherit so the root cursor (bubble, or copy/grab once a drag starts) flows through.
+ */
+.nce-root--hand-tool .nce-shape,
+.nce-root--hand-tool .nce-shape *,
+.nce-root--hand-tool .nce-line-slot *,
+.nce-root--draw-tools .nce-shape,
+.nce-root--draw-tools .nce-shape *,
+.nce-root--draw-tools .nce-line-slot *,
+.nce-root--comment-aim .nce-shape,
+.nce-root--comment-aim .nce-shape *,
+.nce-root--comment-aim .nce-line-slot *,
+.nce-root--comment-aim .nce-selection-layer,
+.nce-root--comment-aim .nce-selection-layer *,
+.nce-root--comment-aim .nce-connector-hit-layer,
+.nce-root--comment-aim .nce-connector-hit-layer *,
+.nce-root--comment-aim .nce-arrow-hit {
+  cursor: inherit !important;
+}
+
+.nce-root--draw-tools {
+  touch-action: none;
+}
+
+/* Hand and draw/highlight/eraser tools: block text selection and interaction inside shapes */
+.nce-root.nce-root--hand-tool .nce-shape *,
+.nce-root.nce-root--hand-tool .nce-line-slot *,
+.nce-root.nce-root--draw-tools .nce-shape *,
+.nce-root.nce-root--draw-tools .nce-line-slot * {
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+/* Hide floating toolbars while dragging/repositioning shapes */
+.nce-root--dragging .nce-rich-text-toolbar-wrapper {
+  display: none;
+}
+
+/* ── Canvas Transform Container ─────────────────────────────────────────────── */
+
+.nce-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  /* Avoid will-change: transform — it keeps stale GPU tiles; text stays blurry until repaint */
+}
+
+/* ── Grid Layer (SVG) ────────────────────────────────────────────────────────── */
+
+.nce-grid-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.nce-grid-cell-line {
+  stroke: rgba(0, 0, 0, 0.055);
+  stroke-width: 1;
+}
+
+.nce-grid-minor-line {
+  stroke: rgba(0, 0, 0, 0.028);
+  stroke-width: 0.5;
+}
+
+.nce-grid-address {
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  fill: rgba(0, 0, 0, 0.18);
+  user-select: none;
+  pointer-events: none;
+}
+
+.nce-grid-dot {
+  /* Fill-only: warm brown — slightly stronger than neutral 0.108 black for the same “weight” */
+  fill: rgba(92, 74, 58, 0.168);
+  stroke: none;
+  shape-rendering: geometricPrecision;
+}
+
+/* ── Page Surface (A6 page / 2×3 grid backgrounds) ──────────────────────────── */
+
+/* White A6 page silhouette on the #F5F5F5 grey backdrop — flat, very subtle outline. */
+.nce-page-surface__rect {
+  fill: #FFFFFF;
+  stroke: rgba(0, 0, 0, 0.06);
+  stroke-width: 1;
+}
+
+/* Corner marking — matches the cell-address treatment (rgba .18, Inter, weight 100). */
+.nce-page-surface__label {
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  fill: rgba(0, 0, 0, 0.18);
+  user-select: none;
+}
+
+/* ── Arrow Layer (SVG) ───────────────────────────────────────────────────────── */
+
+.nce-arrow-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.nce-connector-preview-layer {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 100;
+}
+
+.nce-connector-handles-layer {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 110;
+}
+
+.nce-connector-hit-layer .nce-arrow-hit,
+.nce-arrow-layer .nce-arrow-hit {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+
+.nce-arrow-path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── Shape Layer ─────────────────────────────────────────────────────────────── */
+
+.nce-shape-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  /*
+   * Pan/zoom uses CSS scale() on HTML + text. Avoid will-change: transform here —
+   * it encourages long-lived compositor layers with blurry cached rasters.
+   * Grayscale AA behaves better than subpixel under non-integer scale().
+   */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
+}
+
+/* A line stacked among shapes by its zIndex (ShapeLayer LineSlot). */
+.nce-line-slot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Cluster hull — faint, temporary outline around a group Em references.
+   Ephemeral + non-interactive; appears/fades when Em names a spatial group. */
+.nce-cluster-hull-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  z-index: 52;
+}
+
+.nce-cluster-hull {
+  position: absolute;
+  border-radius: 16px;
+  border: 2px dashed rgba(99, 102, 241, 0.55);
+  background: rgba(99, 102, 241, 0.07);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4) inset;
+  animation: nce-cluster-hull-in 220ms ease-out;
+}
+
+.nce-cluster-hull[data-tone='accent'] {
+  border-color: rgba(217, 70, 239, 0.55);
+  background: rgba(217, 70, 239, 0.07);
+}
+.nce-cluster-hull[data-tone='warm'] {
+  border-color: rgba(234, 88, 12, 0.55);
+  background: rgba(234, 88, 12, 0.07);
+}
+.nce-cluster-hull[data-tone='cool'] {
+  border-color: rgba(14, 165, 233, 0.55);
+  background: rgba(14, 165, 233, 0.07);
+}
+
+.nce-cluster-hull__label {
+  position: absolute;
+  top: -10px;
+  left: 14px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #fff;
+  background: rgba(99, 102, 241, 0.95);
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+.nce-cluster-hull[data-tone='accent'] .nce-cluster-hull__label { background: rgba(217, 70, 239, 0.95); }
+.nce-cluster-hull[data-tone='warm'] .nce-cluster-hull__label { background: rgba(234, 88, 12, 0.95); }
+.nce-cluster-hull[data-tone='cool'] .nce-cluster-hull__label { background: rgba(14, 165, 233, 0.95); }
+
+@keyframes nce-cluster-hull-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Live ghost preview while click-drag placing shapes */
+.nce-placement-preview-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  z-index: 55;
+}
+
+.nce-placement-preview {
+  position: absolute;
+  border-radius: 2px;
+  border: 1.5px solid rgba(65, 148, 223, 0.92);
+  background: rgba(65, 148, 223, 0.12);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+  overflow: hidden;
+}
+
+.nce-placement-preview--frame {
+  border-style: dashed;
+  border-width: 1.5px;
+  background: rgba(65, 148, 223, 0.06);
+}
+
+.nce-placement-preview--note,
+.nce-placement-preview--sticky {
+  background: rgba(245, 202, 73, 0.32);
+  border-color: rgba(194, 147, 32, 0.9);
+}
+
+.nce-placement-preview--document,
+.nce-placement-preview--text {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(65, 148, 223, 0.92);
+}
+
+.nce-placement-preview--rectangle-round {
+  border-radius: 12px;
+}
+
+.nce-placement-preview__svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.nce-placement-preview__svg line,
+.nce-placement-preview__svg polygon,
+.nce-placement-preview__svg ellipse {
+  vector-effect: non-scaling-stroke;
+  stroke: rgba(65, 148, 223, 0.92);
+  stroke-width: 1.5;
+  fill: rgba(65, 148, 223, 0.14);
+}
+
+.nce-placement-preview--line {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.nce-placement-preview--line .nce-placement-preview__svg line {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.nce-placement-preview--triangle,
+.nce-placement-preview--diamond,
+.nce-placement-preview--hexagon,
+.nce-placement-preview--star,
+.nce-placement-preview--ellipse,
+.nce-placement-preview--circle {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ── Individual Shape Wrapper ────────────────────────────────────────────────── */
+
+.nce-shape {
+  position: absolute;
+  transform-origin: 50% 50%;
+  cursor: default;
+  contain: layout style;
+}
+
+/* Documents scroll internally; any shape in edit mode must not use layout/style
+   containment — same reason as document: ProseMirror text drag-select and selection
+   painting break when the wrapper is a containment box (regression vs data-type=document). */
+.nce-shape[data-type='document'],
+.nce-shape[data-type='primitive'].nce-shape--editing,
+.nce-shape.nce-shape--editing {
+  contain: unset;
+}
+
+/* Selection outline is rendered in SVG SelectionLayer — no CSS outline needed */
+.nce-shape--selected > .nce-shape-content {
+  /* intentionally empty */
+}
+
+/* Hover: light hint only — real selection is SelectionLayer handles + stroke */
+.nce-shape--hovered > .nce-shape-content {
+  box-shadow: 0 0 0 1px rgba(25, 113, 194, 0.35);
+  border-radius: 3px;
+}
+
+/* Editing: remove the hover ring, let the textarea take over */
+.nce-shape--editing > .nce-shape-content {
+  box-shadow: none;
+}
+
+/* Locked: non-interactive, but drawn like any other item. The lock shows on
+   selection only (LockToolbar, and the badges in SelectionLayer). */
+.nce-shape--locked {
+  pointer-events: none;
+}
+
+/* ── Note Shape — matches north star: flat square, large text, no decorative strip ── */
+
+.nce-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* Typography source — ProseMirror inherits so zoom is one scale() only */
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* ── Card variant (default) — dense info card ──────────────────────────────── */
+.nce-note--card {
+  /* Rounded card stock: the only large rounded object on the board. */
+  border-radius: 16px;
+  /* shadow driven by inline stickyBoxShadow() in NoteShape.jsx */
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  /* Left edge is the reading margin. Keep the card a note, not an empty frame.
+     noteContentFit.js card padX/padY must match these four edges. */
+  --nce-note-pad-top: 32px;
+  --nce-note-pad-right: 32px;
+  --nce-note-pad-bottom: 32px;
+  --nce-note-pad-left: 32px;
+}
+
+/* Card notes: no *visible* scrollbar — overflow:auto keeps ProseMirror drag-select working;
+   overflow:hidden broke multi-line word/character selection. */
+.nce-note--card .nce-note__tiptap-wrap {
+  overflow: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.nce-note--card .nce-note__tiptap-wrap::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* ── Sticky variant — classic post-it, large font, elevated ────────────────── */
+.nce-note--sticky {
+  border-radius: 2px;
+  /* Elevation: inline boxShadow from canvasNoteElevationShadow(bg) in NoteShape.jsx */
+  /* font-size / font-family / text-align are driven by inline styles from shape.props
+     (defaults: 36px, serif, center — set by NoteShape.jsx) */
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.25;
+  font-family: var(--font-serif, Georgia, "Times New Roman", serif);
+  text-align: center;
+  /* Equal side padding keeps centered text on the note's true center.
+     31 + 31 keeps the generous 62px total, so wrapping and auto-size match.
+     noteContentFit.js sticky padX/padY must match these four edges. */
+  --nce-note-pad-top: 24px;
+  --nce-note-pad-right: 31px;
+  --nce-note-pad-bottom: 26px;
+  --nce-note-pad-left: 31px;
+}
+
+/* Text selection inside notes (sticky and card): the macOS model. A
+   translucent system blue (#007AFF at 30%, which is exactly macOS's
+   default #B3D7FF on white) laid over the note, ink unchanged. It reads on
+   every note color; on the blue note it is quieter, as on macOS. The
+   chrome's yellow --selection-bg vanished on a yellow
+   note (same #F5CA49). Notes are the user's artifacts: DESIGN_SYSTEM.md
+   principle 5. */
+.nce-note ::selection {
+  background: var(--selection-note-bg);
+  color: currentColor;
+}
+
+.nce-note--sticky .nce-note__body {
+  padding: var(--nce-note-pad-top) var(--nce-note-pad-right) var(--nce-note-pad-bottom) var(--nce-note-pad-left);
+}
+
+.nce-note--sticky .nce-note__tiptap-wrap .nce-inline-plain-prose,
+.nce-note--sticky .nce-note__tiptap-wrap .ProseMirror {
+  padding: var(--nce-note-pad-top) var(--nce-note-pad-right) var(--nce-note-pad-bottom) var(--nce-note-pad-left) !important;
+  box-sizing: border-box;
+  font-size: inherit !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  text-align: inherit !important;
+}
+
+/* Sticky edit mode: hide native scrollbar like card notes — base wrap is overflow:auto
+   so without this, sticky shows a visible bar while card does not. */
+.nce-note--sticky .nce-note__tiptap-wrap {
+  overflow: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.nce-note--sticky .nce-note__tiptap-wrap::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* Vertical alignment (props.verticalAlign) — flex on .nce-note; shrink body/editor
+   so justify-content can shift content without jumping between view and edit. */
+.nce-note--valign-top {
+  justify-content: flex-start;
+}
+.nce-note--valign-middle {
+  justify-content: center;
+}
+.nce-note--valign-bottom {
+  justify-content: flex-end;
+}
+
+.nce-note--valign-middle .nce-note__body,
+.nce-note--valign-bottom .nce-note__body {
+  flex: 0 1 auto;
+}
+
+.nce-note--valign-middle .nce-note__tiptap-wrap {
+  flex: 1 1 auto;
+  /* `safe` keeps a box that is already full from sliding up. A centered
+     overflow used to lift sticky text by a few pixels and clip the last line. */
+  justify-content: safe center;
+}
+.nce-note--valign-bottom .nce-note__tiptap-wrap {
+  flex: 1 1 auto;
+  justify-content: safe flex-end;
+}
+
+.nce-note--valign-middle .nce-note__tiptap-wrap > div,
+.nce-note--valign-bottom .nce-note__tiptap-wrap > div {
+  flex: 0 0 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+
+/* Edit mode used to stretch TipTap/ProseMirror (`flex: 1`), so sticky text sat
+   at the top while typing and only recentered after Enter/blur. The wrap fills
+   the note; the editor box stays as tall as the copy so justify-content can
+   keep it centered. */
+.nce-note--valign-middle .nce-note__tiptap-wrap .nce-inline-plain-prose,
+.nce-note--valign-middle .nce-note__tiptap-wrap .nce-inline-rich-prose,
+.nce-note--valign-middle .nce-note__tiptap-wrap .ProseMirror,
+.nce-note--valign-bottom .nce-note__tiptap-wrap .nce-inline-plain-prose,
+.nce-note--valign-bottom .nce-note__tiptap-wrap .nce-inline-rich-prose,
+.nce-note--valign-bottom .nce-note__tiptap-wrap .ProseMirror {
+  flex: 0 0 auto;
+  height: auto;
+}
+.nce-note__strip {
+  display: none;
+}
+
+.nce-note__body {
+  flex: 1;
+  box-sizing: border-box;
+  padding: var(--nce-note-pad-top, 18px) var(--nce-note-pad-right, 20px) var(--nce-note-pad-bottom, 20px) var(--nce-note-pad-left, 28px);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  overflow: hidden;
+}
+
+.nce-note__body:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* Sticky placeholder: slightly higher opacity so it reads clearly at large size */
+.nce-note--sticky .nce-note__body:empty::before {
+  opacity: 0.6;
+}
+
+/* Shared view/edit typography, wrapping, whitespace, and ligature parity across notes and text frames. */
+:is(
+  .nce-note__body,
+  .nce-note__body--rich,
+  .nce-note__tiptap-wrap .nce-inline-rich-prose,
+  .nce-text__content,
+  .nce-text__content--rich,
+  .nce-text__tiptap-wrap .nce-inline-rich-prose
+) {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  word-break: normal;
+  font-variant-ligatures: no-common-ligatures contextual;
+  font-feature-settings: "liga" 0, "calt" 1;
+}
+
+/* Note typography (shared across rest .nce-note__body--rich and live TipTap .nce-inline-rich-prose). */
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) p {
+  margin: 0;
+}
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) h1,
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) h2,
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) h3 {
+  margin: 0 0 0.2em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) h1 { font-size: 1.25em; }
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) h2 { font-size: 1.1em; }
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) h3 { font-size: 1em; }
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) ul,
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) ol {
+  margin: 0 0 0.2em;
+}
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) ul {
+  padding-left: 1.3em;
+}
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) ul:not([data-type="taskList"]) {
+  list-style: disc outside !important;
+  display: block !important;
+}
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) ol {
+  list-style: decimal outside !important;
+  display: block !important;
+}
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) ul:not([data-type="taskList"]) > li,
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) ol > li {
+  display: list-item !important;
+}
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) li { margin-bottom: 0.1em; }
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) li:last-child { margin-bottom: 0; }
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) li > p { margin: 0; }
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) > :last-child { margin-bottom: 0; }
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) strong,
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) b { font-weight: 700; }
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) em { font-style: italic; }
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) s { text-decoration: line-through; }
+:is(.nce-note__body--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose) code {
+  font-family: 'SF Mono', 'Courier New', monospace;
+  font-size: 0.88em;
+  background: rgba(0,0,0,0.06);
+  padding: 0.1em 0.25em;
+  border-radius: 3px;
+}
+
+/* Text shapes: explicit heading scale so blur ≠ browser-default surprise */
+.nce-text__content--rich h1,
+.nce-text__content--rich h2,
+.nce-text__content--rich h3 {
+  margin: 0 0 0.15em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.nce-text__content--rich h1 { font-size: 1.4em; }
+.nce-text__content--rich h2 { font-size: 1.25em; }
+.nce-text__content--rich h3 { font-size: 1.1em; }
+.nce-note__body--rich u,
+.nce-note .ProseMirror u {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2.5px;
+}
+
+/* Colored sticky notes default to crisp white <mark> for contrast; explicit data-color marks keep their tint. */
+.nce-note mark { border-radius: 2px; padding: 0 2px; color: #1a1a1a; }
+.nce-note mark:not([data-color]),
+.nce-note mark[data-color="#ffffff" i],
+.nce-note mark[data-color="#fff" i],
+.nce-note mark[data-color="white" i],
+.nce-note mark[data-color="rgb(255, 255, 255)" i] { background-color: #ffffff; color: #1a1a1a; }
+/* White-background notes use the shared writing highlight (#f6d45a, 12.0:1 contrast with ink). */
+.nce-note--white mark:not([data-color]),
+.nce-note--white mark[data-color="#ffffff" i],
+.nce-note--white mark[data-color="#fff" i],
+.nce-note--white mark[data-color="white" i],
+.nce-note--white mark[data-color="rgb(255, 255, 255)" i] { background-color: var(--writing-highlight) !important; color: #1a1a1a !important; }
+
+.nce-text__content--rich p { margin: 0; }
+:is(.nce-note__body--rich, .nce-text__content--rich) :is(p, h1, h2, h3, h4, h5, h6):empty {
+  min-height: 1lh;
+}
+/* ProseMirror adds a trailing caret break after an authored hard break.
+   Static HTML omits it, so browsers collapse the last Shift+Enter line.
+   Keep that line's box without adding a character to the saved content. */
+:is(.nce-note__body--rich, .nce-text__content--rich) :is(p, h1, h2, h3, h4, h5, h6):has(> br:not(.ProseMirror-trailingBreak):last-child)::after {
+  content: '\200b';
+}
+
+.nce-text__content--rich ul,
+.nce-text__content--rich ol {
+  margin: 0;
+  padding-left: 1.3em;
+}
+.nce-text__content--rich ul:not([data-type="taskList"]) {
+  list-style: disc outside !important;
+  display: block !important;
+}
+.nce-text__content--rich ol {
+  list-style: decimal outside !important;
+  display: block !important;
+}
+.nce-text__content--rich ul:not([data-type="taskList"]) > li,
+.nce-text__content--rich ol > li {
+  display: list-item !important;
+}
+.nce-text__content--rich li > p {
+  margin: 0;
+}
+
+/* Numbered lists: the old 1.3em gutter put "1." flush on the box edge and
+   pushed the "1" of "10." past it (clipped at rest). The gutter leaves a small
+   gap before the number and widens by one digit at 10 and at 100 items. */
+:is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ol {
+  padding-left: 1.5em;
+}
+:is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ol:has(> li:nth-child(10)) {
+  padding-left: 2.1em;
+}
+:is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ol:has(> li:nth-child(100)) {
+  padding-left: 2.7em;
+}
+
+/* Mono draws "1. " three characters wide, wider than the 1.5em gutter, so the
+   number hung past the box edge. In mono the gutter is counted in characters:
+   the marker plus half a character of air. */
+[data-font="mono"] :is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ol {
+  padding-left: 3.5ch;
+}
+[data-font="mono"] :is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ol:has(> li:nth-child(10)) {
+  padding-left: 4.5ch;
+}
+[data-font="mono"] :is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ol:has(> li:nth-child(100)) {
+  padding-left: 5.5ch;
+}
+
+/* To-do lists in cards and text. One rule for the face at rest and the editor,
+   so nothing moves when a frame opens. The box sits in the same 1.3em gutter a
+   bullet uses, centred on the first line, so the words start where a bulleted
+   item's would. The editor's to-do rows carry no data-type (TipTap's node
+   view), so rows are found through their list. */
+:is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+:is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ul[data-type="taskList"] > li {
+  display: flex;
+  align-items: flex-start;
+  list-style: none;
+}
+:is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ul[data-type="taskList"] > li > label {
+  flex: 0 0 1.3em;
+  display: flex;
+  align-items: center;
+  height: 1lh;
+  margin: 0;
+  user-select: none;
+}
+:is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ul[data-type="taskList"] > li > div {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+:is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ul[data-type="taskList"] > li input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  box-sizing: border-box;
+  width: 0.8em;
+  height: 0.8em;
+  margin: 0;
+  border: max(1.5px, 0.09em) solid currentColor;
+  border-radius: 0.18em;
+  background: transparent;
+  opacity: 0.7;
+  cursor: pointer;
+}
+:is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ul[data-type="taskList"] > li input[type="checkbox"]:checked {
+  opacity: 1;
+  border-color: var(--writing-accent, #DF5003);
+  background: var(--writing-accent, #DF5003) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.6 8.3l2.9 2.9 5.9-6.2' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 85% no-repeat;
+}
+/* Done items step back but stay readable. */
+:is(.nce-note__body--rich, .nce-text__content--rich, .nce-note__tiptap-wrap .nce-inline-rich-prose, .nce-text__tiptap-wrap .nce-inline-rich-prose) ul[data-type="taskList"] > li[data-checked="true"] > div {
+  opacity: 0.55;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+/* At rest the face is static HTML: a box there would flip without saving, so
+   ticking happens in the editor, as it does in documents. */
+:is(.nce-note__body--rich, .nce-text__content--rich) ul[data-type="taskList"] > li input[type="checkbox"] {
+  pointer-events: none;
+}
+.nce-text__content--rich strong { font-weight: 700; }
+.nce-text__content--rich em { font-style: italic; }
+.nce-text__content--rich s { text-decoration: line-through; }
+.nce-text__content--rich u,
+.nce-text .ProseMirror u {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2.5px;
+}
+.nce-text__content--rich a[href] {
+  color: var(--writing-accent, #DF5003);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--writing-accent, #DF5003) 45%, transparent);
+  text-underline-offset: 2.5px;
+}
+.nce-text__content--rich a[href]:hover {
+  text-decoration-color: var(--writing-accent, #DF5003);
+}
+
+/* Text shapes: default yellow highlight; explicit non-white data-color marks preserve their chosen tint. */
+.nce-text mark { border-radius: 2px; padding: 0 2px; color: #1a1a1a; }
+.nce-text mark:not([data-color]),
+.nce-text mark[data-color="#ffffff" i],
+.nce-text mark[data-color="#fff" i],
+.nce-text mark[data-color="white" i],
+.nce-text mark[data-color="rgb(255, 255, 255)" i] { background-color: var(--writing-highlight) !important; color: #1a1a1a !important; }
+
+.nce-note__textarea {
+  flex: 1;
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: var(--nce-note-pad-top, 18px) var(--nce-note-pad-right, 20px) var(--nce-note-pad-bottom, 20px) var(--nce-note-pad-left, 28px);
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: rgba(0, 0, 0, 0.85);
+  word-break: break-word;
+  white-space: pre-wrap;
+  cursor: text;
+  overflow: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* TipTap (ProseMirror) replaces contenteditable on notes — match padding + typography */
+.nce-note__tiptap-wrap {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+/* EditorContent (@tiptap/react) renders an anonymous wrapper <div> with no class.
+   Without flex: 1 it collapses to text height, making the note appear to shrink
+   in editing mode. We target it as the direct child and re-establish the flex chain. */
+.nce-note__tiptap-wrap > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.nce-note__tiptap-wrap .nce-inline-plain-prose {
+  flex: 1;
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--nce-note-pad-top, 18px) var(--nce-note-pad-right, 20px) var(--nce-note-pad-bottom, 20px) var(--nce-note-pad-left, 28px);
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+  text-align: inherit !important;
+  word-break: break-word;
+  white-space: pre-wrap;
+  cursor: text;
+  outline: none;
+}
+
+/* TipTap wraps (tiptap / ProseMirror) — inherit only; avoid second px scale under canvas transform */
+.nce-note__tiptap-wrap .tiptap,
+.nce-note__tiptap-wrap .ProseMirror {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+  text-align: inherit !important;
+  /* Allow drag-select within the editor — parent .nce-root has user-select:none */
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  cursor: text;
+}
+
+.nce-note__tiptap-wrap .ProseMirror p,
+.nce-note__tiptap-wrap .ProseMirror li,
+.nce-note__tiptap-wrap .ProseMirror ul,
+.nce-note__tiptap-wrap .ProseMirror ol {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+  text-align: inherit !important;
+}
+
+/* Headings: keep family/align from the note, but do NOT flatten size/weight
+   (A6-328/A6-329/A6-331 — edit mode must match blur/display heading styles). */
+.nce-note__tiptap-wrap .ProseMirror h1,
+.nce-note__tiptap-wrap .ProseMirror h2,
+.nce-note__tiptap-wrap .ProseMirror h3 {
+  font-family: inherit !important;
+  text-align: inherit !important;
+}
+
+.nce-note__tiptap-wrap .ProseMirror strong,
+.nce-note__tiptap-wrap .ProseMirror b {
+  font-weight: 700 !important;
+}
+
+.nce-note__tiptap-wrap .nce-inline-plain-prose p {
+  margin: 0;
+}
+
+/* Rich content editing — enable lists/headings when migrated from TLDraw */
+.nce-note__tiptap-wrap .nce-inline-rich-prose {
+  flex: 1;
+  width: 100%;
+  /* The note inset lives on the editor. Content-box would add it on top of
+     width:100%, so edit lines run past the read-only wrap. */
+  box-sizing: border-box;
+  padding: var(--nce-note-pad-top, 18px) var(--nce-note-pad-right, 20px) var(--nce-note-pad-bottom, 20px) var(--nce-note-pad-left, 28px);
+  font-family: inherit !important;
+  font-size: inherit !important;
+  outline: none;
+  white-space: pre-wrap; /* ProseMirror warns on normal/nowrap */
+}
+.nce-note--sticky .nce-note__tiptap-wrap .nce-inline-rich-prose {
+  padding: var(--nce-note-pad-top) var(--nce-note-pad-right) var(--nce-note-pad-bottom) var(--nce-note-pad-left) !important;
+  font-size: inherit !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+}
+
+/* ── Text Shape ──────────────────────────────────────────────────────────────── */
+
+.nce-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  overflow: hidden;
+  filter: var(--nce-canvas-shape-text-filter);
+}
+
+/* While editing, don't clip the trailing newline before auto-height catches up.
+   Overflow:hidden + lagging shape.h made Enter-at-end flash the text above. */
+.nce-shape--editing .nce-text {
+  overflow: visible;
+}
+
+.nce-text__content {
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 18px;
+  line-height: 1.45;
+  color: rgba(0, 0, 0, 0.85);
+  width: 100%;
+  cursor: text;
+  min-height: 1em;
+}
+
+.nce-text__content:empty::before {
+  content: 'Text';
+  color: rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+}
+
+.nce-text__input {
+  width: 100%;
+  height: 100%;
+  min-height: 1.45em;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 18px;
+  line-height: 1.45;
+  color: rgba(0, 0, 0, 0.85);
+  word-break: break-word;
+  white-space: pre-wrap;
+  cursor: text;
+  padding: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.nce-text__tiptap-wrap {
+  width: 100%;
+  min-height: 1.45em;
+}
+
+.nce-text__tiptap-wrap .nce-inline-plain-prose {
+  width: 100%;
+  min-height: 1.45em;
+  outline: none;
+  padding: 0;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+}
+
+.nce-text__tiptap-wrap .tiptap,
+.nce-text__tiptap-wrap .ProseMirror {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  cursor: text;
+}
+
+.nce-text__tiptap-wrap .ProseMirror p,
+.nce-text__tiptap-wrap .ProseMirror li {
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+}
+
+/* Headings keep their relative size/weight while editing (A6-328/A6-329). */
+.nce-text__tiptap-wrap .ProseMirror h1,
+.nce-text__tiptap-wrap .ProseMirror h2,
+.nce-text__tiptap-wrap .ProseMirror h3 {
+  font-family: inherit !important;
+}
+
+.nce-text__tiptap-wrap .ProseMirror strong,
+.nce-text__tiptap-wrap .ProseMirror b {
+  font-weight: 700 !important;
+}
+
+.nce-text__tiptap-wrap .nce-inline-plain-prose p {
+  margin: 0;
+}
+
+.nce-text__tiptap-wrap .nce-inline-rich-prose {
+  width: 100%;
+  min-height: 1.45em;
+  outline: none;
+  padding: 0;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  white-space: pre-wrap;
+}
+.nce-text__tiptap-wrap .nce-inline-rich-prose p { margin: 0; }
+.nce-text__tiptap-wrap .nce-inline-rich-prose h1,
+.nce-text__tiptap-wrap .nce-inline-rich-prose h2,
+.nce-text__tiptap-wrap .nce-inline-rich-prose h3 {
+  margin: 0 0 0.15em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.nce-text__tiptap-wrap .nce-inline-rich-prose h1 { font-size: 1.4em; }
+.nce-text__tiptap-wrap .nce-inline-rich-prose h2 { font-size: 1.25em; }
+.nce-text__tiptap-wrap .nce-inline-rich-prose h3 { font-size: 1.1em; }
+/* Numbered lists take their gutter from the shared rule above (1.5em, wider at
+   10 and 100 items). Setting it here too would win on source order and pull the
+   numbers 0.2em left the moment a selected box goes into editing. */
+.nce-text__tiptap-wrap .nce-inline-rich-prose ul,
+.nce-text__tiptap-wrap .nce-inline-rich-prose ol {
+  margin: 0;
+}
+.nce-text__tiptap-wrap .nce-inline-rich-prose ul {
+  padding-left: 1.3em;
+}
+.nce-text__tiptap-wrap .nce-inline-rich-prose ul:not([data-type="taskList"]) {
+  list-style: disc outside !important;
+  display: block !important;
+}
+.nce-text__tiptap-wrap .nce-inline-rich-prose ol {
+  list-style: decimal outside !important;
+  display: block !important;
+}
+.nce-text__tiptap-wrap .nce-inline-rich-prose ul:not([data-type="taskList"]) > li,
+.nce-text__tiptap-wrap .nce-inline-rich-prose ol > li {
+  display: list-item !important;
+}
+.nce-text__tiptap-wrap .nce-inline-rich-prose li > p {
+  margin: 0;
+}
+
+/* ── Image Shape ─────────────────────────────────────────────────────────────── */
+
+.nce-image {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nce-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Pan/zoom framing: photo area (draggable); inner fill uses absolute positioning */
+.nce-image__viewport {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.nce-image__viewport-inner {
+  flex-shrink: 0;
+}
+
+.nce-image__fill img {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+}
+
+/* Crop mode: show the uncropped photo dimmed outside the window (Figma-style). */
+.nce-image--cropping {
+  overflow: visible;
+}
+.nce-image--cropping .nce-image__viewport,
+.nce-image--cropping.nce-image--matte .nce-image__matte-body {
+  overflow: visible;
+}
+.nce-image__crop-ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0.38;
+  z-index: 0;
+}
+.nce-image--cropping .nce-image__viewport-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.nce-shape--cropping {
+  contain: unset;
+  overflow: visible;
+}
+
+.nce-image--loading {
+  background: var(--color-surface, #fff);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.nce-image__placeholder {
+  width: 40px;
+  height: 40px;
+  opacity: 0.2;
+  color: var(--color-text, #1a1a1a);
+}
+
+/* Image matte: flat white margins; elevation = canvasNoteElevationShadow('#FFF') on root (same stack as notes, no inset) */
+.nce-image.nce-image--matte {
+  box-sizing: border-box;
+  /* Outer-only shadow from JS — keep visible so it paints onto the canvas */
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: #fff;
+  border-radius: 2px;
+  /* Bottom white band (caption strip); top/sides 0 */
+  padding-top: 0;
+  padding-right: 0;
+  padding-left: 0;
+  padding-bottom: 50px;
+  position: relative;
+}
+
+.nce-image.nce-image--matte .nce-image__matte-body {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nce-image.nce-image--matte .nce-image__matte-body .nce-image__fill img {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+}
+
+.nce-image.nce-image--matte .nce-image__matte-body .nce-image__placeholder {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+/* Polaroid-style footer: title / visualSummary / alt (see getImageMatteCaption) */
+.nce-image__matte-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 50px;
+  box-sizing: border-box;
+  padding: 6px 10px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+
+.nce-image__matte-caption-text {
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: rgba(0, 0, 0, 0.52);
+  max-height: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  word-break: break-word;
+}
+
+/* Hairline: inset box-shadow sits under a full-bleed <img> — use border so the stroke shows */
+.nce-image.nce-image--hairline:not(.nce-image--matte) {
+  box-sizing: border-box;
+  border: 1px solid rgba(0, 0, 0, 0.42);
+}
+
+.nce-image.nce-image--hairline.nce-image--matte .nce-image__matte-body {
+  box-sizing: border-box;
+  border: 1px solid rgba(0, 0, 0, 0.36);
+}
+
+/* ── Primitive Shape ─────────────────────────────────────────────────────────── */
+
+.nce-primitive {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+/* Block, not inline: an inline <svg> sits on the text baseline, so a shape
+   shorter than the line's ascent (e.g. a 1px rectangle) drew below its box. */
+.nce-primitive svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* A glyph above a box label keeps its own size (the rule above fills the box). */
+.nce-primitive svg.nce-primitive__label-icon {
+  width: auto;
+  height: auto;
+  flex: none;
+}
+
+.nce-primitive__hit-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.nce-primitive__label-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.nce-primitive__label-layer--editing {
+  pointer-events: auto;
+}
+
+/* Worded labels wrap and are shrunk to fit by fitLabelFontSize; max-width and
+   max-height come from that same usable box, so a label reads in full rather
+   than truncating to an ellipsis. overflow:hidden stays as a backstop only. */
+.nce-primitive__label {
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  text-align: center;
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-weight: 500;
+  line-height: 1.25;
+  user-select: none;
+}
+
+.nce-primitive__label-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 1em;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  text-align: center;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-weight: 500;
+  line-height: 1.25;
+  padding: 0;
+  margin: 0;
+  field-sizing: content;
+}
+
+.nce-primitive__label-input::placeholder {
+  opacity: 0.45;
+}
+
+/* ── Frame Shape ─────────────────────────────────────────────────────────────── */
+
+.nce-frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-sizing: border-box;
+  border-radius: 3px;
+  /* Background is set inline from props.background (default: white) */
+}
+
+/* Label row — sits above the clipped content, outside the overflow:hidden boundary */
+.nce-frame--inner {
+  border-color: transparent;
+}
+
+.nce-frame__label-row {
+  position: absolute;
+  top: -24px;
+  left: 0;
+  right: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  pointer-events: all;  /* must be clickable for double-click rename */
+}
+
+.nce-frame__label {
+  /* Structure is sans and quiet, but a frame is the biggest container, so its
+     name must read: TYPE.label (14/600, 0.06em) in muted ink (#5E5955, AA). */
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5E5955;
+  white-space: nowrap;
+  user-select: none;
+  cursor: default;
+}
+
+.nce-frame__label-input {
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(0, 0, 0, 0.75);
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+  cursor: text;
+  border-bottom: 1.5px solid rgba(204, 85, 0, 0.5);
+}
+
+/* Clip area — fills the frame body, clips children */
+.nce-frame__clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  pointer-events: none; /* clicks pass through to .nce-frame__children */
+}
+
+/* Children container — positioned absolutely within the frame, clips via parent */
+.nce-frame__children {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  pointer-events: none; /* let child .nce-shape elements handle their own events */
+}
+
+/* Frame children shapes re-enable pointer events on themselves */
+.nce-frame__children > .nce-shape {
+  position: absolute;
+  pointer-events: all;
+}
+
+/* Suppress hover/selection ring on frame in favour of cleaner look */
+.nce-shape--frame.nce-shape--hovered > .nce-shape-content {
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.15);
+}
+
+/* ── Selection Layer ─────────────────────────────────────────────────────────── */
+
+.nce-selection-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  /* Above live draw preview so handles stay usable; outline is stroke-only so ink shows through */
+  z-index: 150;
+}
+
+/* Selection box drawn during marquee drag */
+.nce-selection-box {
+  fill: rgba(25, 113, 194, 0.08);
+  stroke: var(--canvas-selected, #1971C2);
+  stroke-width: 1.5;
+}
+
+/* Resize handle circle */
+.nce-resize-handle {
+  fill: white;
+  stroke: var(--canvas-selected, #1971C2);
+  stroke-width: 1.5;
+  pointer-events: all;
+  cursor: se-resize;
+}
+
+.nce-resize-handle--nw { cursor: nw-resize; }
+.nce-resize-handle--ne { cursor: ne-resize; }
+.nce-resize-handle--se { cursor: se-resize; }
+.nce-resize-handle--sw { cursor: sw-resize; }
+.nce-resize-handle--n  { cursor: n-resize; }
+.nce-resize-handle--s  { cursor: s-resize; }
+.nce-resize-handle--e  { cursor: e-resize; }
+.nce-resize-handle--w  { cursor: w-resize; }
+
+/* ── Groups ──────────────────────────────────────────────────────────────────── */
+
+/* A group has no body: this outline is only the hover hint for the group a click
+   on one of its members would select. Never a hit target. */
+.nce-group-hover-outline {
+  position: absolute;
+  pointer-events: none;
+  z-index: 100000;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(25, 113, 194, 0.35);
+}
+
+/* Drilled into a group (double-click / ⌘-click): a quiet dashed box around it so
+   editing inside the group always reads as "inside" (Figma / Keynote). Screen
+   space, under the selection layer. */
+.nce-active-group-outline {
+  position: absolute;
+  pointer-events: none;
+  z-index: 149;
+  box-sizing: border-box;
+  border: 1px dashed rgba(25, 113, 194, 0.55);
+  border-radius: 4px;
+}
+
+/* A selected group scales proportionally from its corners only (FigJam / Miro):
+   edge handles would stretch a mixed group out of shape. */
+.nce-root--group-selected .nce-selection-layer g:has(> [data-resize-anchor='n']),
+.nce-root--group-selected .nce-selection-layer g:has(> [data-resize-anchor='s']),
+.nce-root--group-selected .nce-selection-layer g:has(> [data-resize-anchor='e']),
+.nce-root--group-selected .nce-selection-layer g:has(> [data-resize-anchor='w']) {
+  display: none;
+}
+
+/* ── Arrows ───────────────────────────────────────────────────────────────────── */
+
+/* Arrow selection: stroke color stays on the shape; handles + dashed spline in ArrowShape */
+
+/* Arrow hit area — wider invisible line for easier selection */
+.nce-arrow-path-hit {
+  stroke: transparent;
+  stroke-width: 12;
+  fill: none;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+/* Arrow label inline editor — floating input that rides the curve midpoint */
+.nce-arrow-label-input {
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.75);
+  background: #ffffff;
+  border: 1.5px solid var(--canvas-selected, #1971C2);
+  border-radius: 10px;
+  padding: 3px 10px;
+  outline: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+  min-width: 80px;
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+
+.nce-primitive--icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nce-primitive__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.nce-placement-preview__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: currentColor;
+}
+
+/* ── Document Shape ──────────────────────────────────────────────────────────── */
+
+.nce-document {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-radius: 2px;
+  box-shadow: var(--nce-canvas-shape-shadow);
+  overflow: hidden;
+  transition: box-shadow 0.2s ease;
+}
+
+.nce-document--editing {
+  box-shadow: var(--nce-canvas-shape-shadow-editing);
+}
+
+/* Text cursor only on the prose subtree — not on .nce-document__scroll (padding + gutter).
+   Inline cursor:text on the scroll layer caused I-beam over the right padding next to the custom rail,
+   so the hand cursor flickered at the boundary vs grab. */
+.nce-document--editing .nce-document__content,
+.nce-document--editing .nce-document__content .ProseMirror {
+  cursor: text;
+}
+
+/* Let double-click/drag hit the shape; wheel still targets .nce-document__scroll (ProseMirror skipped) */
+.nce-document:not(.nce-document--editing) .nce-document__content .ProseMirror {
+  pointer-events: none;
+}
+
+/* …except hyperlinks, which stay live so a citation opens on a single click instead of
+   requiring double-click-into-edit first. attachDocumentLinkActivation (DocumentShape.jsx)
+   separates a click from the tail of a shape drag; user-select:none keeps a press-and-drag
+   from starting a text selection inside an otherwise inert subtree. */
+.nce-document:not(.nce-document--editing) .nce-document__content .ProseMirror a[href] {
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Notes and text blocks show the same live-link cursor in view mode.
+   Click-to-open is attachDocumentLinkActivation on NoteShape / TextShape. */
+.nce-shape:not(.nce-shape--editing) .nce-note a[href],
+.nce-shape:not(.nce-shape--editing) .nce-text a[href] {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Title label — sits ABOVE the document card boundary, outside the border.
+   Matches the frame label pattern: position:absolute, top:-N px. */
+.nce-document__title-row {
+  position: absolute;
+  top: -26px;
+  left: 2px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: all;
+  z-index: 1;
+}
+
+.nce-document__title-label {
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+  border-radius: 4px;
+  padding: 2px 4px;
+  transition: background 0.15s, color 0.15s;
+  user-select: none;
+}
+
+.nce-document__title-label:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: rgba(0, 0, 0, 0.75);
+}
+
+/* Placeholder shown when no title or content-derived title exists */
+.nce-document__title-label--empty {
+  color: rgba(0, 0, 0, 0.28);
+  font-weight: 400;
+  font-style: italic;
+}
+
+.nce-document__title-input {
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.8);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  border-radius: 4px;
+  padding: 2px 6px;
+  outline: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  width: 220px;
+  min-width: 80px;
+}
+
+.nce-document__title-input:focus {
+  border-color: rgba(204, 85, 0, 0.45);
+  box-shadow: 0 0 0 2px rgba(204, 85, 0, 0.12);
+}
+
+/* Scroll container — fills remaining height, hidden scrollbar when not editing */
+.nce-document__scroll-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  /* Scrollbar paints on this layer; pointer-events on ProseMirror only when not editing (see below) */
+}
+
+/* DocumentScrollChrome hides native bar; custom rail is primary
+   Stable gutter keeps text column width consistent when toggling edit / overflow. */
+.document-scroll-chrome .nce-document__scroll {
+  scrollbar-width: none;
+  scrollbar-gutter: stable;
+}
+
+.document-scroll-chrome .nce-document__scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Scroll area: inset 5px from card right so the scrollbar sits slightly inside the rounded frame */
+.nce-document__scroll {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 5px;
+  padding: 28px 44px 28px 56px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* Tags row — bounded so a long tag list can never squeeze out the document scroll area */
+.nce-document__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 56px 16px;
+  flex-shrink: 0;
+  max-height: 72px;
+  overflow-y: auto;
+}
+
+.nce-document__tag {
+  font-size: 12px;
+  color: #666;
+  background: #f0f0f0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Document Rich Text Content (ProseMirror / TipTap) ─────────────────────
+   Typography, headings, lists, checkboxes, blockquotes, code, rules, and links
+   live once in src/components/writing/writing.css (.text-document-content) so
+   Canvas Documents and Notes Pane never drift apart. Keep only the canvas-specific
+   selection and color/font variable bridge here. */
+
+.nce-document__content .ProseMirror,
+.nce-document__content {
+  font-family: var(--nce-doc-font, var(--font-ui, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif));
+  color: var(--nce-doc-fg, var(--text-primary, #1a1a1a));
+  /* Allow drag-select inside the document editor */
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+.nce-document__static {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+/* ── Portal Shape ────────────────────────────────────────────────────────────── */
+
+.nce-portal {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px solid rgba(0, 0, 0, 0.12);
+  background: white;
+  cursor: pointer;
+  transition: border-color 150ms, background 150ms;
+}
+
+.nce-portal:hover {
+  border-color: rgba(25, 113, 194, 0.4);
+  background: rgba(25, 113, 194, 0.04);
+}
+
+.nce-portal__icon {
+  width: 28px;
+  height: 28px;
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.nce-portal__label {
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.6);
+  text-align: center;
+  padding: 0 12px;
+}
+
+/* ── Animations ──────────────────────────────────────────────────────────────── */
+
+@keyframes nce-fade-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.nce-shape--new {
+  animation: nce-fade-in 150ms ease forwards;
+}
+
+@keyframes nce-em-pulse {
+  from { box-shadow: 0 0 14px 5px rgba(99, 102, 241, 0.45); }
+  to   { box-shadow: 0 0 0 0 transparent; }
+}
+
+.nce-shape[data-em-modified] {
+  animation: nce-em-pulse 700ms ease-out forwards;
+}
+
+/* ── Draw Layer (freehand paths) ─────────────────────────────────────────────── */
+
+/* Canvas replaces the old SVG — purely imperative, React never touches its contents */
+.nce-draw-layer-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  /* Above all shapes (their z-index is per-shape) so the live stroke is never hidden mid-draw */
+  z-index: 100;
+}
+
+/* Legacy SVG class kept for any external references */
+.nce-draw-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.nce-draw-path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nce-highlight-path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.45;
+}
+
+/* ── Mind-map nodes & edges ────────────────────────────────────────────────── */
+/* A node is a compact labelled pill. Provenance is visible: Em-authored nodes
+   read distinct (dashed violet) until a human edits them; ghost = unaccepted
+   suggestion (translucent). See mindmap/graph.js + MindNodeShape.jsx. */
+.nce-mindnode {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.10);
+  font-family: 'Inter', var(--font-sans, system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #2A2928;
+}
+
+.nce-mindnode--selected {
+  border-color: rgba(25, 113, 194, 0.55);
+  box-shadow: 0 0 0 1px rgba(25, 113, 194, 0.35), 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+/* Ghost suggestion — accept with Tab when not editing, or dismiss (Esc) */
+.nce-mindnode--ghost {
+  opacity: 0.6;
+  border-style: dashed;
+  border-color: #B39ED6;
+  background: repeating-linear-gradient(
+    45deg, #FBF9FE, #FBF9FE 6px, #F3ECFB 6px, #F3ECFB 12px
+  );
+}
+
+/* A decision in a Flow map: a diamond drawn around its words. The box itself
+   goes clear; the SVG diamond takes the fill, outline and selection ring. */
+.nce-mindnode--decision {
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.nce-mindnode--decision.nce-mindnode--selected {
+  border-color: transparent;
+  box-shadow: none;
+}
+.nce-mindnode__diamond {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.10));
+}
+.nce-mindnode__diamond polygon {
+  fill: var(--nce-mindnode-fill, #FFFFFF);
+  stroke: rgba(0, 0, 0, 0.18);
+  stroke-width: 1;
+}
+.nce-mindnode--decision.nce-mindnode--selected .nce-mindnode__diamond polygon {
+  stroke: rgba(25, 113, 194, 0.75);
+  stroke-width: 2;
+}
+.nce-mindnode--decision .nce-mindnode__label {
+  position: relative;
+}
+
+.nce-mindnode__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Editing: overflow:hidden on the label broke drag-select (same regression
+   as card notes). Let ProseMirror own the gesture; parent .nce-root is
+   user-select:none so the editor must opt back in. */
+.nce-shape--editing .nce-mindnode__label {
+  overflow: visible;
+}
+
+.nce-mindnode__text {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Auto-sized tall nodes (label longer than the max width) wrap instead of
+   truncating — the shape's measured h reserves room for every line. */
+.nce-mindnode--multiline .nce-mindnode__text {
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-overflow: clip;
+}
+
+.nce-mindnode--multiline .nce-mindnode__tiptap .ProseMirror {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.nce-mindnode__text:empty::before {
+  content: attr(data-placeholder);
+  color: var(--nce-mindnode-placeholder, rgba(0, 0, 0, 0.32));
+}
+
+.nce-mindnode__tiptap,
+.nce-mindnode__tiptap .nce-inline-rich-prose,
+.nce-mindnode__tiptap .ProseMirror {
+  outline: none;
+  /* `pre`, not `nowrap`: same single line, and ProseMirror accepts it */
+  white-space: pre;
+  cursor: text;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+.nce-mindnode__tiptap ::selection,
+.nce-mindnode__tiptap ::-moz-selection {
+  background: rgba(25, 113, 194, 0.22);
+}
+
+/* Collapse / expand toggle — sits on the node's right edge */
+.nce-mindnode__toggle {
+  position: absolute;
+  right: -10px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  background: #FFFFFF;
+  color: #6B6864;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.nce-mindnode__toggle:hover {
+  color: #2A2928;
+  border-color: rgba(0, 0, 0, 0.28);
+}
+
+/* Quiet at rest: the collapse chip shows with the + on hover or selection.
+   A collapsed node keeps its count chip, since it says children are hidden. */
+.nce-mindnode__toggle:not(.nce-mindnode__toggle--collapsed) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 90ms ease;
+}
+.nce-mindnode:hover .nce-mindnode__toggle,
+.nce-mindnode--selected .nce-mindnode__toggle {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Edges — render-only projection of parentId */
+.nce-mindedge {
+  stroke: rgba(0, 0, 0, 0.24);
+  stroke-width: 1.5;
+}
+
+.nce-mindedge--ghost {
+  stroke: #CBB6E6;
+  stroke-dasharray: 2 4;
+  opacity: 0.7;
+}
+
+/* Drag-to-reparent chrome — dashed would-be edge + adopting-parent ring */
+.nce-minddrop-edge {
+  stroke: rgba(25, 113, 194, 0.75);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+
+.nce-minddrop-target {
+  stroke: rgba(25, 113, 194, 0.75);
+  stroke-width: 2;
+}
+
+/* Em annotation indicator (note / summary present) */
+.nce-mindnode__note {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  font-size: 11px;
+  line-height: 1;
+  color: #B39ED6;
+  background: #FFFFFF;
+  border-radius: 50%;
+  padding: 1px;
+  pointer-events: auto;
+  cursor: help;
+}
+
+/* Em-proposed deletion — awaiting human confirm (tenet 3: human confirms) */
+.nce-mindnode--pending-delete {
+  border-color: #E86B5F;
+  border-style: dashed;
+  background: #FDECEA;
+}
+.nce-mindnode--pending-delete .nce-mindnode__text {
+  text-decoration: line-through;
+  color: #A33;
+}
+
+/* Add-child affordance — hover/selected only, sits further out than the collapse
+   chevron (right:-10px) so they never overlap. Keyboard path is Tab when
+   the node is selected and not being edited (Tab while editing commits). */
+.nce-mindnode__add {
+  position: absolute;
+  right: -32px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  background: #FFFFFF;
+  color: #6B6864;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 90ms ease, color 90ms ease, border-color 90ms ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+.nce-mindnode:hover .nce-mindnode__add,
+.nce-mindnode--selected .nce-mindnode__add {
+  opacity: 1;
+}
+.nce-mindnode__add:hover {
+  color: var(--canvas-selected);
+  border-color: rgba(25, 113, 194, 0.5);
+}
+
+/* Drag + onto another idea to connect (Flow links). */
+.nce-mindnode__link-hint {
+  position: absolute;
+  left: calc(100% + 44px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: #6B6864;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+.nce-mindnode__add { touch-action: none; }
+.nce-mindnode__link-preview {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 3;
+}
+.nce-mindnode__link-preview line {
+  stroke: var(--canvas-selected);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+}
+.nce-mindnode__link-preview line.is-target {
+  stroke-dasharray: none;
+}
+.nce-mindnode--link-target {
+  box-shadow: 0 0 0 2px var(--canvas-selected), 0 1px 3px rgba(0, 0, 0, 0.10);
+}
+
+/* Tree / Roots — + and collapse sit on the grow edge, same offsets as Map. */
+.nce-mindnode--grow-down .nce-mindnode__toggle {
+  right: auto;
+  left: 50%;
+  top: auto;
+  bottom: -10px;
+  transform: translateX(-50%);
+}
+.nce-mindnode--grow-down .nce-mindnode__add {
+  right: auto;
+  left: 50%;
+  top: auto;
+  bottom: -32px;
+  transform: translateX(-50%);
+}
+.nce-mindnode--grow-up .nce-mindnode__toggle {
+  right: auto;
+  left: 50%;
+  top: -10px;
+  transform: translateX(-50%);
+}
+.nce-mindnode--grow-up .nce-mindnode__add {
+  right: auto;
+  left: 50%;
+  top: -32px;
+  bottom: auto;
+  transform: translateX(-50%);
+}
+
+.nce-context-menu__grow {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--divider);
+}
+.nce-context-menu__grow-btn {
+  flex: 1;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 2px 5px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  font-family: inherit;
+}
+.nce-context-menu__grow-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+.nce-context-menu__grow-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.nce-context-menu__grow-btn--active {
+  border-color: var(--border-strong);
+  background: var(--action-wash);
+  color: var(--text-primary);
+}
+.nce-context-menu__grow-btn svg {
+  display: block;
+}
+
+/* ── Computed shape (Mermaid) ─────────────────────────────────────────────── */
+/* The diagram sits straight on the canvas: no card, no border. Selection uses
+   the normal SelectionLayer chrome. Source and render controls are app chrome,
+   counter-scaled in ComputedShape.jsx so they stay one size at any zoom. */
+
+.nce-computed {
+  position: relative;
+  width: 100%; height: 100%;
+  background: transparent;
+}
+
+.nce-computed__face {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  cursor: default;
+}
+
+.nce-computed__img {
+  max-width: 100%; max-height: 100%; object-fit: contain;
+  pointer-events: none; user-select: none;
+}
+
+.nce-computed--empty .nce-computed__face {
+  border: 1px dashed var(--border-strong, rgba(0, 0, 0, 0.18));
+  border-radius: var(--radius-sm, 8px);
+}
+
+.nce-computed__empty {
+  font-family: var(--font-reading, 'Inter', sans-serif);
+  font-size: 13px; line-height: 1.4; color: var(--text-tertiary, #8a8a8a);
+  text-align: center; padding: 16px;
+}
+
+.nce-computed__error {
+  position: absolute; left: 0; bottom: 0;
+  transform-origin: bottom left;
+  display: inline-flex; align-items: center; gap: 6px;
+  max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 3px 10px;
+  font-family: var(--font-chrome, 'Inter', sans-serif);
+  font-size: 12px; line-height: 18px; color: #8A2A12;
+  background: var(--surface, #fff);
+  border: 1px solid rgba(223, 80, 3, 0.25);
+  border-radius: var(--radius-pill, 999px);
+  pointer-events: none;
+}
+
+.nce-computed__chrome {
+  position: absolute; right: 0;
+  transform-origin: bottom right;
+  display: flex; align-items: center; gap: 2px;
+  padding: 2px;
+  background: var(--surface, #fff);
+  border: 1px solid #e5e5e5;
+  border-radius: var(--radius-pill, 999px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.nce-computed__chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 9px 0 7px;
+  border: 0; border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  font-family: var(--font-chrome, 'Inter', sans-serif);
+  font-size: 12px; font-weight: 500; line-height: 1;
+  color: rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.nce-computed__chip--icon { width: 24px; padding: 0; justify-content: center; }
+.nce-computed__chip:hover { background: var(--surface-hover, rgba(0, 0, 0, 0.04)); color: rgba(0, 0, 0, 0.85); }
+.nce-computed__chip--on { background: var(--surface-selected, rgba(245, 202, 73, 0.28)); color: var(--text-primary, #1a1a1a); }
+.nce-computed__chip:disabled { opacity: 0.5; cursor: default; }
+
+.nce-computed__spin { animation: nce-chip-spin 0.8s linear infinite; }
+
+.nce-computed__source {
+  position: absolute; top: 0;
+  transform-origin: top left;
+  width: 340px;
+  display: flex; flex-direction: column;
+  background: var(--surface, #fff);
+  border: 1px solid #e5e5e5;
+  border-radius: var(--radius-md, 12px);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  z-index: 2;
+  cursor: default;
+}
+
+.nce-computed__source--left { transform-origin: top right; }
+
+.nce-computed__source-head {
+  display: flex; align-items: center; gap: 8px;
+  height: 36px; padding: 0 6px 0 12px; flex: 0 0 auto;
+  font-family: var(--font-chrome, 'Inter', sans-serif);
+  font-size: 12px; line-height: 16px;
+  border-bottom: 1px solid var(--border, rgba(0, 0, 0, 0.10));
+}
+
+.nce-computed__source-title { font-weight: 600; color: var(--text-primary, #1a1a1a); }
+.nce-computed__hint { color: var(--text-tertiary, #8a8a8a); }
+.nce-computed__hint--error { color: #8A2A12; }
+.nce-computed__spacer { flex: 1; }
+
+.nce-computed__text-btn,
+.nce-computed__icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 24px; border: 0; background: transparent;
+  border-radius: 6px; cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: 500;
+  color: rgba(0, 0, 0, 0.65);
+  transition: background 0.12s, color 0.12s;
+}
+
+.nce-computed__text-btn { padding: 0 8px; }
+.nce-computed__icon-btn { width: 24px; }
+.nce-computed__text-btn:hover,
+.nce-computed__icon-btn:hover { background: rgba(0, 0, 0, 0.06); color: rgba(0, 0, 0, 0.85); }
+.nce-computed__text-btn:disabled { opacity: 0.5; cursor: default; }
+
+.nce-computed__source-error {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  font-family: var(--font-chrome, 'Inter', sans-serif);
+  font-size: 12px; line-height: 16px; color: #8A2A12;
+  background: rgba(223, 80, 3, 0.06);
+  border-bottom: 1px solid rgba(223, 80, 3, 0.15);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 64px; overflow: auto;
+}
+
+.nce-computed__source-input {
+  flex: 1; min-height: 0; width: 100%;
+  border: 0; resize: none; margin: 0;
+  padding: 10px 12px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px; line-height: 1.55;
+  background: transparent; color: var(--text-primary, #1a1a1a);
+  box-sizing: border-box;
+  user-select: text; -webkit-user-select: text;
+  tab-size: 2;
+}
+
+.nce-computed__source-input:focus { outline: none; }
+
+/* A kit-drawn graphic's named values, above its source. */
+.nce-kit-values {
+  flex: 0 0 auto; max-height: 46%; overflow: auto;
+  padding: 8px 12px 10px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  font-family: var(--font-chrome, 'Inter', sans-serif);
+  font-size: 12px; line-height: 16px; color: var(--text-primary, #1a1a1a);
+}
+.nce-kit-values__head { display: flex; align-items: baseline; gap: 8px; font-weight: 600; margin-bottom: 6px; }
+.nce-kit-values__note { font-weight: 400; color: var(--text-tertiary, #8a8a8a); }
+.nce-kit-values__warn { margin: 0 0 6px; color: #8A2A12; }
+.nce-kit-values__intents { margin-bottom: 8px; }
+.nce-kit-values__intent { display: flex; gap: 8px; align-items: baseline; margin-bottom: 3px; line-height: 1.35; }
+.nce-kit-values__intent .nce-kit-values__name { flex: 0 0 auto; max-width: 40%; }
+.nce-kit-values__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.nce-kit-values__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.nce-kit-values__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(0, 0, 0, 0.65); }
+.nce-kit-values__number,
+.nce-kit-values__text {
+  width: 64px; height: 24px; box-sizing: border-box; padding: 0 6px;
+  border: 1px solid rgba(0, 0, 0, 0.14); border-radius: 6px; background: #fff;
+  font: inherit; font-variant-numeric: tabular-nums; color: inherit;
+  user-select: text; -webkit-user-select: text;
+}
+.nce-kit-values__text { width: 96px; }
+.nce-kit-values__number:focus,
+.nce-kit-values__text:focus { outline: 2px solid rgba(46, 111, 149, 0.45); outline-offset: 0; }
+.nce-kit-values__colour { width: 32px; height: 24px; padding: 0; border: 1px solid rgba(0, 0, 0, 0.14); border-radius: 6px; background: #fff; cursor: pointer; }
+
+/* Tables: a pipe table Em writes (or one pasted in) in a card, text or document. */
+.nce-note__body--rich table,
+.nce-note__tiptap-wrap .nce-inline-rich-prose table,
+.nce-text__content--rich table,
+.nce-text__tiptap-wrap .nce-inline-rich-prose table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.25em 0;
+  font-size: 0.92em;
+  line-height: 1.35;
+}
+.nce-note__body--rich :is(th, td),
+.nce-note__tiptap-wrap .nce-inline-rich-prose :is(th, td),
+.nce-text__content--rich :is(th, td),
+.nce-text__tiptap-wrap .nce-inline-rich-prose :is(th, td) {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.14);
+  padding: 0.28em 0.6em 0.28em 0;
+  text-align: left;
+  vertical-align: top;
+}
+.nce-note__body--rich th,
+.nce-note__tiptap-wrap .nce-inline-rich-prose th,
+.nce-text__content--rich th,
+.nce-text__tiptap-wrap .nce-inline-rich-prose th {
+  font-weight: 700;
+  border-bottom-color: rgba(0, 0, 0, 0.4);
+}

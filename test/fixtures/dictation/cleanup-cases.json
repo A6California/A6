@@ -1,0 +1,139 @@
+{
+  "local": [
+    { "raw": "Um, so I think we should, uh, ship the the journal on Friday.", "clean": "So I think we should ship the journal on Friday." },
+    { "raw": "i think maybe we should kind of wait, you know, until monday", "clean": "I think maybe we should kind of wait until Monday.", "why": "hedges stay; filler you know goes" },
+    { "raw": "Like, it was, like, huge. You know, really really big.", "clean": "It was huge. Really really big.", "why": "filler like goes; emphasis repeat stays" },
+    { "raw": "So I I think I think the plan is fine, um.", "clean": "So I think the plan is fine." },
+    { "raw": "No, no, that that is true. I had had enough", "clean": "No, no, that that is true. I had had enough.", "why": "grammatical repeats stay" },
+    { "raw": "yeah we're gonna be late, uh probably", "clean": "Yeah we're gonna be late, probably.", "why": "casual words and hedge stay" },
+    { "raw": "It is hard, you know?", "clean": "It is hard, you know?", "why": "a tag question is tone, not filler" },
+    { "raw": "I like apples and I like pears", "clean": "I like apples and I like pears.", "why": "verb like stays" },
+    { "raw": "things like apples, like, are good", "clean": "Things like apples are good." },
+    { "raw": "we could, um, th- the thing is okay", "clean": "We could the thing is okay.", "why": "cut-off word goes" },
+    { "raw": "Ask not what your country can do for you. Ask what you can do for your country.", "clean": "Ask not what your country can do for you. Ask what you can do for your country.", "why": "clean speech is untouched" },
+    { "raw": "hmm. i'm not sure, i guess we could try it", "clean": "I'm not sure, I guess we could try it." },
+    { "raw": "uh", "clean": "" },
+    { "raw": "It was sort of, sort of a mess honestly", "clean": "It was sort of, sort of a mess honestly.", "why": "comma-separated repeat is kept for the model pass to judge" },
+    { "raw": "we meet in may, maybe march", "clean": "We meet in may, maybe march.", "why": "ambiguous month words are left alone" }
+  ],
+  "tooFar": [
+    {
+      "raw": "we should not ship the update yet",
+      "cleaned": "We should ship the update yet.",
+      "why": "removed negation while retaining almost all words"
+    },
+    {
+      "raw": "sorry I think we should not ship the update yet",
+      "cleaned": "I think we should ship the update yet.",
+      "why": "a correction marker must not license dropping negation"
+    },
+    {
+      "raw": "the budget is 3.5 million and the target is 5.3 million",
+      "cleaned": "The budget is 5.3 million and the target is 3.5 million.",
+      "why": "changed decimal values with the same word tokens"
+    },
+    {
+      "raw": "send the draft to Maria and Alex by Friday",
+      "cleaned": "Send the draft to Maria by Friday.",
+      "why": "dropped a recipient"
+    },
+    {
+      "raw": "I think maybe we should push the launch, I'm not totally sure though.",
+      "cleaned": "We should push the launch.",
+      "why": "dropped hedges and the doubt"
+    },
+    {
+      "raw": "yeah it's gonna be kind of a rough week honestly",
+      "cleaned": "It will be a difficult week.",
+      "why": "rewrote casual tone and dropped a hedge"
+    },
+    {
+      "raw": "Can you remind me what we decided about the pricing page?",
+      "cleaned": "We decided to keep the pricing page at three tiers with a free plan.",
+      "why": "answered the question instead of cleaning it"
+    },
+    {
+      "raw": "so um the meeting went okay I guess, we talked about the roadmap and the hiring plan and the budget for next quarter",
+      "cleaned": "The meeting covered the roadmap.",
+      "why": "summarized"
+    },
+    {
+      "raw": "send the draft to Maria by Friday",
+      "cleaned": "Here is the cleaned text: Send the draft to Maria by Friday.",
+      "why": "preamble"
+    },
+    {
+      "raw": "the photos are probably fine",
+      "cleaned": "The photos are fine, and the colors look great on every screen.",
+      "why": "added content and dropped probably"
+    },
+    {
+      "raw": "so um we need to get the deck to Sarah before the board meeting",
+      "cleaned": "We need to send the deck over to Sarah before the board meeting.",
+      "why": "light rewrite: \"get\" became \"send over\" (passed the old 15% allowance)"
+    },
+    {
+      "raw": "the photos look pretty good to me",
+      "cleaned": "The photos look quite good to me.",
+      "why": "one-word synonym swap: \"pretty\" became \"quite\" (passed the old allowance)"
+    },
+    {
+      "raw": "so um the client called us and then we fixed the bug",
+      "cleaned": "We fixed the bug, and then the client called us.",
+      "why": "same words, new order: the story now runs backwards (passed before the order check)"
+    }
+  ],
+  "acceptable": [
+    {
+      "raw": "we was late",
+      "cleaned": "We were late.",
+      "why": "short sentence grammar repair"
+    },
+    {
+      "raw": "the opening a bit long I think we should shorten that then give people more time for questions",
+      "cleaned": "The opening was a bit long. I think we should shorten it, then give people more time for questions.",
+      "why": "forms complete sentences and repairs paragraph flow"
+    },
+    {
+      "raw": "the demo went well people liked the canvas I think the notes need more work also the budget is 500 dollars we should review it on Friday",
+      "cleaned": "The demo went well. People liked the canvas. I think the notes need more work.\n\nAlso, the budget is 500 dollars. We should review it on Friday.",
+      "why": "run-on speech becomes sentences and topic paragraphs"
+    },
+    {
+      "raw": "we don't need the draft today",
+      "cleaned": "We do not need the draft today.",
+      "why": "negation survives a contraction expansion"
+    },
+    {
+      "raw": "the budget is 400 no wait 500 dollars",
+      "cleaned": "The budget is 500 dollars.",
+      "why": "explicit numerical self-correction"
+    },
+    {
+      "raw": "Um, so I think we should, uh, ship the the journal on Friday.",
+      "cleaned": "So I think we should ship the journal on Friday."
+    },
+    {
+      "raw": "let's meet on Tuesday, no wait, Wednesday at noon",
+      "cleaned": "Let's meet on Wednesday at noon.",
+      "why": "explicit self-correction"
+    },
+    {
+      "raw": "yeah it's gonna be kind of a rough week honestly",
+      "cleaned": "Yeah, it's gonna be kind of a rough week, honestly."
+    },
+    {
+      "raw": "i was gonna say we we could try the the blue one maybe",
+      "cleaned": "I was gonna say we could try the blue one, maybe."
+    },
+    {
+      "raw": "Can you remind me what we decided about the pricing page",
+      "cleaned": "Can you remind me what we decided about the pricing page?"
+    },
+    {
+      "raw": "so um yesterday we was talking about the launch and I think the team was kind of worried about the timeline for the beta",
+      "cleaned": "Yesterday we were talking about the launch, and I think the team was kind of worried about the timeline for the beta.",
+      "why": "one grammar fix in a long line (one new word per 20 spoken)"
+    }
+  ]
+}

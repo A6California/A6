@@ -1,0 +1,273 @@
+{
+  "format": 1,
+  "id": "quiet-card",
+  "name": "Quiet Card",
+  "about": "A calm, warm-paper explainer card that pairs a refined serif headline with typewriter-style mono body copy and a boxed icon-column diagram. It suits carousel posts about self-improvement, learning or productivity.",
+  "confidence": "medium",
+  "sources": [],
+  "page": {
+    "orientation": "portrait",
+    "aspect": "4:5",
+    "series": true
+  },
+  "palette": {
+    "paper": "#EDE6E0",
+    "ink": "#1C1A19",
+    "muted": "#5A5551",
+    "surface": "#E2DAD4",
+    "rule": "#3A3634",
+    "accents": [
+      "#1C1A19"
+    ]
+  },
+  "type": {
+    "display": {
+      "family": "serif",
+      "character": "high-contrast transitional serif with sharp bracketed serifs, like Playfair or Didot",
+      "weight": 500,
+      "case": "title",
+      "tracking": -0.02,
+      "scale": 3.6,
+      "italic": false,
+      "tone": "ink"
+    },
+    "heading": {
+      "family": "serif",
+      "character": "classic old-style serif, medium weight",
+      "weight": 500,
+      "case": "title",
+      "tracking": 0,
+      "scale": 1.35,
+      "italic": false,
+      "tone": "ink"
+    },
+    "body": {
+      "family": "mono",
+      "character": "typewriter-like monospace, light and even",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": 0.02,
+      "scale": 1,
+      "italic": false,
+      "tone": "ink"
+    },
+    "label": {
+      "family": "mono",
+      "character": "monospace capitals, loosely spaced",
+      "weight": 400,
+      "case": "upper",
+      "tracking": 0.06,
+      "scale": 1,
+      "italic": false,
+      "tone": "ink"
+    },
+    "emphasis": {
+      "family": "serif",
+      "character": "italic old-style serif set inline within mono text",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": 0,
+      "scale": 1.05,
+      "italic": true,
+      "tone": "ink"
+    }
+  },
+  "grid": {
+    "columns": 4,
+    "margin": 0.09,
+    "gutter": 0.03,
+    "align": "left"
+  },
+  "spacing": {
+    "density": "balanced",
+    "unit": 0.025
+  },
+  "hierarchy": [
+    "page-counter",
+    "title",
+    "boxed icon-column diagram",
+    "lede",
+    "section-label",
+    "bullet list",
+    "footer wordmark",
+    "swipe hint"
+  ],
+  "line": {
+    "weight": "hairline",
+    "character": "clean",
+    "corners": "rounded"
+  },
+  "motifs": [
+    {
+      "id": "page-counter",
+      "role": "page counter",
+      "description": "Fraction such as 06/08 in a small rounded-outline pill",
+      "position": "top-right",
+      "repeats": true
+    },
+    {
+      "id": "diagram-frame",
+      "role": "container",
+      "description": "Thin rounded-rectangle outline holding four columns separated by vertical hairlines",
+      "position": "center",
+      "repeats": true
+    },
+    {
+      "id": "icon-tile",
+      "role": "icon",
+      "description": "Line icon in a small rounded square tile with a slightly darker fill",
+      "position": "top of each column",
+      "repeats": true
+    },
+    {
+      "id": "footer-wordmark",
+      "role": "footer wordmark",
+      "description": "Small spaced serif capitals with a smaller tagline beneath, centered",
+      "position": "bottom-center",
+      "repeats": true
+    },
+    {
+      "id": "swipe-hint",
+      "role": "navigation hint",
+      "description": "The word Swipe followed by a thin arrow",
+      "position": "bottom-right",
+      "repeats": true
+    }
+  ],
+  "diagrams": {
+    "preferred": [
+      "columns",
+      "list"
+    ],
+    "look": "Thin-outlined rounded box with equal columns split by vertical hairlines. Each column holds an icon tile, a serif heading, an italic serif subtitle, a short rule and a small bulleted list."
+  },
+  "imagery": "none",
+  "illustration": {
+    "use": false,
+    "brief": "",
+    "palette": [],
+    "size": "spot"
+  },
+  "variation": "The title, column content and page counter change from card to card. The warm paper, type pairing, frame and footer stay fixed.",
+  "avoid": [
+    "bright or saturated colours",
+    "heavy or bold sans-serif headlines",
+    "filled dark blocks or heavy borders",
+    "photography or decorative illustration",
+    "drop shadows and gradients",
+    "centred body text",
+    "dense, cramped layouts"
+  ],
+  "notes": [],
+  "structure": {
+    "type": "stack",
+    "gap": "m",
+    "padding": "page",
+    "children": [
+      {
+        "type": "row",
+        "justify": "end",
+        "children": [
+          {
+            "type": "text",
+            "role": "label",
+            "text": "06/08"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "role": "title",
+        "text": "Title in three or four words"
+      },
+      {
+        "type": "grid",
+        "columns": 4,
+        "gap": "m",
+        "padding": "m",
+        "children": [
+          {
+            "type": "stack",
+            "repeat": 4,
+            "gap": "s",
+            "align": "center",
+            "children": [
+              {
+                "type": "shape",
+                "shape": "rectangle",
+                "aspect": 1,
+                "fill": "surface"
+              },
+              {
+                "type": "text",
+                "role": "heading",
+                "text": "Heading"
+              },
+              {
+                "type": "text",
+                "role": "caption",
+                "text": "Italic two-line subtitle"
+              },
+              {
+                "type": "rule"
+              },
+              {
+                "type": "text",
+                "role": "body",
+                "text": "Four short bullet items"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "stack",
+        "gap": "s",
+        "children": [
+          {
+            "type": "text",
+            "role": "body",
+            "text": "Two-line lede with one italic serif phrase for emphasis."
+          },
+          {
+            "type": "text",
+            "role": "label",
+            "text": "HOW TO USE IT:"
+          },
+          {
+            "type": "text",
+            "role": "body",
+            "text": "Four bulleted mono steps, one line each."
+          },
+          {
+            "type": "text",
+            "role": "label",
+            "text": "USEFUL FOR:"
+          },
+          {
+            "type": "text",
+            "role": "body",
+            "text": "A one- or two-line comma-separated list."
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "align": "end",
+        "justify": "space-between",
+        "children": [
+          {
+            "type": "text",
+            "role": "caption",
+            "text": "Footer wordmark and tagline"
+          },
+          {
+            "type": "text",
+            "role": "caption",
+            "text": "Swipe \u2192"
+          }
+        ]
+      }
+    ]
+  }
+}

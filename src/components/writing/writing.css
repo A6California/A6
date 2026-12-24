@@ -1,0 +1,872 @@
+/* Writing Canvas Feature Styles */
+
+/* Primary Text Document Block */
+.text-document-shape {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 18px;
+  box-shadow: var(--nce-canvas-shape-shadow);
+  transition: box-shadow 0.2s ease;
+  /* Ensure ProseMirror inside fills height */
+  display: flex;
+  flex-direction: column;
+  min-width: 0; /* Tldraw / flex: text wraps to card width, not intrinsic min-content */
+}
+
+/* Hide Tldraw's default selection indicator (blue box) for text-document shapes */
+/* This is handled by returning null from indicator() in TextDocumentShapeUtil */
+
+.text-document-shape.is-editing {
+  box-shadow: var(--nce-canvas-shape-shadow-editing) !important;
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Toolbar Styling */
+.text-document-toolbar-container {
+  padding: 8px 16px;
+  border-bottom: 1px solid #f0f0f0;
+  background-color: #fff;
+  z-index: 10;
+  position: sticky;
+  top: 0;
+}
+
+.rich-text-toolbar {
+  display: flex;
+  align-items: center;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 12px;
+}
+
+/* Typography inside text block (ProseMirror/TipTap classes) */
+/* Note: Override global resets from index.css (ul/ol list-style: none) */
+/* Use Inter (loaded with italic variants) for consistency with app, fallback to system fonts with italic support */
+/* Inset scroll area + visible scrollbar whenever content overflows (not only while editing) */
+.text-document-editor-scroll-wrap {
+  position: relative;
+  min-height: 0;
+  min-width: 0; /* flex child: allow column width to match card, not min-content */
+}
+
+.text-document-editor-scroll {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 5px; /* scrollbar gutter inset from card edge */
+  padding: 40px 44px 40px 56px;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* DocumentScrollChrome: native bar hidden; custom rail
+   Keep scrollbar-gutter stable (same as base .text-document-editor-scroll) so the
+   text column width does not shift when entering edit mode / when overflow changes. */
+.document-scroll-chrome .text-document-editor-scroll {
+  scrollbar-width: none;
+  scrollbar-gutter: stable;
+}
+
+.document-scroll-chrome .text-document-editor-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Underline uses the writing theme accent (Bear Notes warm orange by default). */
+.text-document-content u,
+.text-document-content .ProseMirror u {
+  text-decoration-color: var(--writing-accent, #DF5003);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2.5px;
+}
+
+/* Text selection highlight: macOS blue (--selection-note-bg), matching Notes Pane and stickies (Principle 5). */
+.text-document-content ::selection {
+  background: var(--selection-note-bg);
+  color: inherit;
+}
+
+.text-document-content ::-moz-selection {
+  background: var(--selection-note-bg);
+  color: inherit;
+}
+
+.text-document-content .ProseMirror ::selection {
+  background: var(--selection-note-bg);
+  color: inherit;
+}
+
+.text-document-content .ProseMirror ::-moz-selection {
+  background: var(--selection-note-bg);
+  color: inherit;
+}
+
+/* Text highlight: matches Notes Pane and PNG/SVG exports (--writing-highlight, #f6d45a).
+   Explicit data-color marks keep their inline background-color tint. */
+.text-document-content mark,
+.text-document-content .ProseMirror mark {
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+.text-document-content mark:not([data-color]),
+.text-document-content mark[data-color="#ffffff" i],
+.text-document-content mark[data-color="#fff" i],
+.text-document-content mark[data-color="white" i],
+.text-document-content mark[data-color="rgb(255, 255, 255)" i],
+.text-document-content .ProseMirror mark:not([data-color]),
+.text-document-content .ProseMirror mark[data-color="#ffffff" i],
+.text-document-content .ProseMirror mark[data-color="#fff" i],
+.text-document-content .ProseMirror mark[data-color="white" i],
+.text-document-content .ProseMirror mark[data-color="rgb(255, 255, 255)" i] {
+  background-color: var(--writing-highlight, #f6d45a);
+  color: var(--action-text, #1a1a1a);
+}
+
+.text-document-content .ProseMirror,
+.text-document-content {
+  /* Avoid forcing scrollbars when content is short */
+  min-height: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  outline: none; /* Remove blue focus outline */
+  font-family: var(--nce-doc-font, var(--font-ui, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif));
+  font-size: var(--writing-size, 16px);
+  line-height: var(--writing-leading, 1.6);
+  color: var(--nce-doc-fg, var(--text-primary, #1a1a1a));
+  font-synthesis: style !important; /* Allow synthetic italics if font doesn't have italic variant */
+}
+
+/* Ensure italic text displays correctly - target all possible structures */
+.text-document-content .ProseMirror em,
+.text-document-content .ProseMirror i,
+.text-document-content em,
+.text-document-content i,
+.text-document-content * em,
+.text-document-content * i {
+  font-style: italic !important;
+  font-variant: normal !important;
+  text-transform: none !important;
+  font-weight: inherit !important;
+}
+
+/* Ensure italic works in all contexts */
+.text-document-content p em,
+.text-document-content p i,
+.text-document-content li em,
+.text-document-content li i,
+.text-document-content div em,
+.text-document-content div i,
+.text-document-content h1 em,
+.text-document-content h1 i,
+.text-document-content h2 em,
+.text-document-content h2 i,
+.text-document-content h3 em,
+.text-document-content h3 i {
+  font-style: italic !important;
+}
+
+/* Ensure bold text displays correctly */
+.text-document-content .ProseMirror strong,
+.text-document-content .ProseMirror b,
+.text-document-content strong,
+.text-document-content b,
+.text-document-content * strong,
+.text-document-content * b {
+  font-weight: 700 !important;
+}
+
+/* Unified Bear Notes heading scale — identical in Canvas Documents, Notes Pane, and SVG exports.
+   Weight comes from --weight-heading: semibold for sans, regular for serif.
+   Georgia has no 600, so semibold would snap to its heavy bold. */
+.text-document-content h1,
+.text-document-content h2,
+.text-document-content h3 {
+  font-family: inherit;
+  font-weight: var(--weight-heading, var(--weight-semibold, 600));
+  color: inherit;
+}
+
+.text-document-content h1 {
+  font-size: var(--text-xl, 28px);
+  line-height: var(--leading-xl, 34px);
+  letter-spacing: -0.015em;
+  margin: var(--space-8, 32px) 0 var(--space-3, 12px);
+}
+
+.text-document-content h2 {
+  font-size: var(--text-lg, 22px);
+  line-height: var(--leading-lg, 28px);
+  letter-spacing: -0.01em;
+  margin: var(--space-6, 24px) 0 var(--space-2, 8px);
+}
+
+.text-document-content h3 {
+  font-size: var(--text-md, 18px);
+  line-height: var(--leading-md, 26px);
+  margin: var(--space-5, 20px) 0 var(--space-2, 8px);
+}
+
+.text-document-content p {
+  margin: var(--space-3, 12px) 0;
+}
+
+/* Trim leading/trailing block margins so every document sits flush with its inset padding. */
+.text-document-content > :first-child,
+.text-document-content .ProseMirror > :first-child,
+.text-document-content :is(blockquote, li) > :first-child {
+  margin-top: 0;
+}
+.text-document-content > :last-child,
+.text-document-content .ProseMirror > :last-child,
+.text-document-content :is(blockquote, li) > :last-child {
+  margin-bottom: 0;
+}
+
+/* List styles - MUST override global reset from index.css ul, ol { list-style: none; } */
+/* Target ProseMirror directly and all nested structures with maximum specificity */
+.text-document-content .ProseMirror ul:not([data-type="taskList"]),
+.text-document-content ul:not([data-type="taskList"]),
+.text-document-content .ProseMirror ol,
+.text-document-content ol,
+div.text-document-content .ProseMirror ul:not([data-type="taskList"]),
+div.text-document-content ul:not([data-type="taskList"]),
+div.text-document-content .ProseMirror ol,
+div.text-document-content ol {
+  margin: 12px 0 !important;
+  padding-left: 24px !important;
+  padding-inline-start: 24px !important; /* Support for RTL */
+  list-style: disc outside !important; /* Override global reset */
+  list-style-position: outside !important;
+  list-style-image: none !important; /* Ensure we use disc/decimal, not images */
+  display: block !important;
+}
+
+.text-document-content .ProseMirror ul:not([data-type="taskList"]),
+.text-document-content ul:not([data-type="taskList"]),
+div.text-document-content .ProseMirror ul:not([data-type="taskList"]),
+div.text-document-content ul:not([data-type="taskList"]) {
+  list-style-type: disc !important;
+  list-style: disc outside !important; /* Explicit override */
+}
+
+/* Bullet list: nudge 2px left (keep task lists untouched) */
+.text-document-content .ProseMirror ul:not([data-type="taskList"]),
+.text-document-content ul:not([data-type="taskList"]),
+div.text-document-content .ProseMirror ul:not([data-type="taskList"]),
+div.text-document-content ul:not([data-type="taskList"]) {
+  padding-left: 22px !important;
+  padding-inline-start: 22px !important;
+}
+
+.text-document-content .ProseMirror ol,
+.text-document-content ol,
+div.text-document-content .ProseMirror ol,
+div.text-document-content ol {
+  list-style-type: decimal !important;
+  list-style: decimal outside !important; /* Explicit override */
+}
+
+/* Ordered list: enough inset for 2-digit numerals without clipping */
+.text-document-content .ProseMirror ol,
+.text-document-content ol,
+div.text-document-content .ProseMirror ol,
+div.text-document-content ol {
+  padding-left: 28px !important;
+  padding-inline-start: 28px !important;
+}
+
+/* Color list markers orange (bullets and numbers) */
+.text-document-content ul:not([data-type="taskList"]) li::marker,
+.text-document-content .ProseMirror ul:not([data-type="taskList"]) li::marker,
+div.text-document-content ul:not([data-type="taskList"]) li::marker,
+div.text-document-content .ProseMirror ul:not([data-type="taskList"]) li::marker {
+  color: var(--writing-accent, #DF5003) !important;
+}
+
+.text-document-content ol li::marker,
+.text-document-content .ProseMirror ol li::marker,
+div.text-document-content ol li::marker,
+div.text-document-content .ProseMirror ol li::marker {
+  color: var(--writing-accent, #DF5003) !important;
+}
+
+/* List items - ensure bullets/numbers show (override global reset) */
+/* TipTap wraps list items in <p> tags, so we need to ensure li still shows markers */
+.text-document-content .ProseMirror ul:not([data-type="taskList"]) > li,
+.text-document-content ul:not([data-type="taskList"]) > li,
+.text-document-content .ProseMirror ol > li,
+.text-document-content ol > li,
+div.text-document-content .ProseMirror ul:not([data-type="taskList"]) > li,
+div.text-document-content ul:not([data-type="taskList"]) > li,
+div.text-document-content .ProseMirror ol > li,
+div.text-document-content ol > li {
+  display: list-item !important;
+  list-style-type: inherit !important; /* Inherit from parent ul/ol */
+  list-style-position: outside !important;
+  list-style-image: none !important; /* Ensure we use disc/decimal, not images */
+  margin: 4px 0 !important;
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+  position: relative !important; /* Ensure list marker positioning works */
+}
+
+.text-document-content .ProseMirror ul:not([data-type="taskList"]) > li,
+.text-document-content ul:not([data-type="taskList"]) > li,
+div.text-document-content .ProseMirror ul:not([data-type="taskList"]) > li,
+div.text-document-content ul:not([data-type="taskList"]) > li {
+  list-style-type: disc !important;
+  list-style: disc outside !important;
+}
+
+.text-document-content .ProseMirror ol > li,
+.text-document-content ol > li,
+div.text-document-content .ProseMirror ol > li,
+div.text-document-content ol > li {
+  list-style-type: decimal !important;
+  list-style: decimal outside !important;
+}
+
+/* Paragraphs inside list items - don't interfere with list markers */
+.text-document-content .ProseMirror ul:not([data-type="taskList"]) > li > p,
+.text-document-content ul:not([data-type="taskList"]) > li > p,
+.text-document-content .ProseMirror ol > li > p,
+.text-document-content ol > li > p {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Ordered list: keep 4px number-to-text gap after the list paragraph reset above */
+.text-document-content .ProseMirror ol > li > p,
+.text-document-content ol > li > p,
+div.text-document-content .ProseMirror ol > li > p,
+div.text-document-content ol > li > p {
+  padding-left: 4px !important;
+}
+
+/* Task List Styles - TipTap generates: <ul data-type="taskList"><li data-type="taskItem"><label><input><div>content</div></label></li></ul> */
+.text-document-content ul[data-type="taskList"],
+.text-document-content .task-list {
+  margin: 12px 0 !important;
+  padding-left: 0 !important;
+  list-style: none !important;
+  display: block !important;
+}
+
+/* Task item - TipTap structure: <li><label><checkbox></label><div>content</div></li>
+   Align checkbox to the first line so multi-line to-dos read cleanly. */
+.text-document-content .ProseMirror li[data-type="taskItem"],
+.text-document-content li[data-type="taskItem"],
+.text-document-content .ProseMirror .task-item,
+.text-document-content .task-item,
+div.text-document-content .ProseMirror li[data-type="taskItem"],
+div.text-document-content li[data-type="taskItem"] {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+  list-style: none !important;
+  margin: 6px 0 !important;
+  padding-left: 0 !important;
+  width: 100% !important;
+}
+
+/* Label only wraps the checkbox; align vertically with the first text line (16px * 1.6 = 25.6px). */
+.text-document-content .ProseMirror li[data-type="taskItem"] > label,
+.text-document-content li[data-type="taskItem"] > label,
+.text-document-content .ProseMirror .task-item > label,
+.text-document-content .task-item > label,
+div.text-document-content .ProseMirror li[data-type="taskItem"] > label,
+div.text-document-content li[data-type="taskItem"] > label {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex: 0 0 auto !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  margin: 4px 0 0 !important;
+  padding: 0 !important;
+}
+
+/* Checkbox styling — pure themeable --writing-accent (no hardcoded hex in checked SVG). */
+.text-document-content .ProseMirror li[data-type="taskItem"] > label > input[type="checkbox"],
+.text-document-content li[data-type="taskItem"] > label > input[type="checkbox"],
+.text-document-content li[data-type="taskItem"] input[type="checkbox"],
+.text-document-content .ProseMirror .task-item > label > input[type="checkbox"],
+.text-document-content .task-item > label > input[type="checkbox"],
+.text-document-content .task-item input[type="checkbox"],
+div.text-document-content .ProseMirror li[data-type="taskItem"] > label > input[type="checkbox"],
+div.text-document-content li[data-type="taskItem"] > label > input[type="checkbox"] {
+  margin: 0 !important;
+  width: 17px !important;
+  height: 17px !important;
+  min-width: 17px !important;
+  max-width: 17px !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background: var(--surface, #ffffff) !important;
+  border: 1.75px solid var(--writing-accent, #DF5003) !important;
+  color: var(--writing-accent, #DF5003) !important;
+  border-radius: 4px !important;
+  flex: 0 0 17px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04) !important;
+  transition: background-color 120ms ease, border-color 120ms ease !important;
+}
+
+/* Checked checkbox: solid theme-accent fill with crisp white checkmark so any writing theme works automatically. */
+.text-document-content li[data-type="taskItem"] > label > input[type="checkbox"]:checked,
+.text-document-content li[data-type="taskItem"] input[type="checkbox"]:checked,
+.text-document-content .task-item > label > input[type="checkbox"]:checked,
+.text-document-content .task-item input[type="checkbox"]:checked,
+div.text-document-content li[data-type="taskItem"] > label > input[type="checkbox"]:checked {
+  background-color: var(--writing-accent, #DF5003) !important;
+  border-color: var(--writing-accent, #DF5003) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.2 8.4l3.1 3.1L12.8 4.6' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-size: 13px 13px !important;
+}
+
+/* Hide empty span inside label (TipTap renders it) */
+.text-document-content .ProseMirror li[data-type="taskItem"] > label > span:empty,
+.text-document-content li[data-type="taskItem"] > label > span:empty,
+.text-document-content .task-item > label > span:empty {
+  display: none !important;
+}
+
+/* Content div — keeps the document's natural reading leading across both Canvas Docs and Notes Pane. */
+.text-document-content .ProseMirror li[data-type="taskItem"] > div,
+.text-document-content li[data-type="taskItem"] > div,
+.text-document-content .ProseMirror .task-item > div,
+.text-document-content .task-item > div,
+div.text-document-content .ProseMirror li[data-type="taskItem"] > div,
+div.text-document-content li[data-type="taskItem"] > div {
+  flex: 1 1 0% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: block !important;
+  min-width: 0 !important;
+  line-height: inherit !important;
+  white-space: normal !important;
+  overflow-wrap: break-word !important;
+  word-wrap: break-word !important;
+}
+
+/* Keep task paragraphs flush inside the task item. */
+.text-document-content li[data-type="taskItem"] p,
+.text-document-content .task-item p {
+  margin: 0 !important;
+  line-height: inherit !important;
+}
+
+/* Checked state - muted ink + subtle accent strikethrough */
+.text-document-content .ProseMirror li[data-type="taskItem"][data-checked="true"] > div,
+.text-document-content li[data-type="taskItem"][data-checked="true"] > div,
+.text-document-content .ProseMirror li[data-type="taskItem"][data-checked="true"] > div *,
+.text-document-content li[data-type="taskItem"][data-checked="true"] > div *,
+.text-document-content .ProseMirror .task-item[data-checked="true"] > div,
+.text-document-content .task-item[data-checked="true"] > div {
+  text-decoration: line-through !important;
+  text-decoration-color: color-mix(in srgb, var(--writing-accent, #DF5003) 65%, transparent) !important;
+  color: var(--nce-doc-fg, var(--text-secondary, #6b6b6b)) !important;
+  opacity: 0.85 !important;
+}
+
+/* Links - Bear Notes warm accent with subtle resting underline that sharpens on hover. */
+.text-document-content .ProseMirror a,
+.text-document-content a,
+div.text-document-content .ProseMirror a {
+  color: var(--writing-accent, #DF5003) !important;
+  text-decoration: underline !important;
+  text-decoration-color: color-mix(in srgb, var(--writing-accent, #DF5003) 45%, transparent) !important;
+  text-underline-offset: 2.5px;
+  cursor: pointer;
+}
+
+.text-document-content .ProseMirror a:hover,
+.text-document-content a:hover,
+div.text-document-content .ProseMirror a:hover {
+  color: var(--writing-accent, #DF5003) !important;
+  text-decoration-color: var(--writing-accent, #DF5003) !important;
+}
+
+.text-document-content .ProseMirror a:visited,
+.text-document-content a:visited,
+div.text-document-content .ProseMirror a:visited {
+  color: var(--writing-accent, #DF5003) !important;
+  text-decoration-color: color-mix(in srgb, var(--writing-accent, #DF5003) 35%, transparent) !important;
+  opacity: 0.85;
+}
+
+/* Blockquote — one unified Bear Notes style across Canvas Docs and Notes Pane. */
+.text-document-content blockquote {
+  margin: var(--space-4, 16px) 0;
+  padding: 2px 0 2px var(--space-4, 16px);
+  border-left: 2.5px solid var(--writing-accent, #DF5003);
+  border-radius: 0;
+  background: transparent;
+  color: var(--writing-quote-ink, #6b6b6b);
+  font-family: inherit;
+}
+
+/* Inline code, code blocks, and horizontal rules — unified across Canvas Docs and Notes Pane. */
+.text-document-content code {
+  padding: 1px var(--space-1, 4px);
+  border-radius: var(--radius-xs, 6px);
+  background: var(--writing-code-bg, rgba(0, 0, 0, 0.06));
+  font-family: var(--font-mono, ui-monospace, 'SF Mono', Menlo, monospace);
+  font-size: var(--writing-code-size, 0.875em);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.text-document-content pre {
+  margin: var(--space-3, 12px) 0;
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--writing-pre-bg, #f5f3f0);
+  font-family: var(--font-mono, ui-monospace, 'SF Mono', Menlo, monospace);
+  font-size: var(--text-ui, 13px);
+  line-height: var(--leading-ui, 18px);
+  overflow-x: auto;
+}
+
+.text-document-content pre code {
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+}
+
+.text-document-content hr {
+  margin: var(--space-6, 24px) 0;
+  border: 0;
+  border-top: 1px solid var(--writing-rule, rgba(0, 0, 0, 0.1));
+}
+
+/* Placeholder styling */
+.text-document-content p.is-editor-empty:first-child::before {
+  color: var(--nce-doc-placeholder, var(--text-placeholder, #767676));
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Tag Sidebar */
+.tag-sidebar {
+  padding: 16px;
+  border-top: 1px solid #e5e5e5;
+  background-color: #fafafa;
+}
+
+.tag-sidebar-header {
+  margin-bottom: 12px;
+}
+
+.tag-sidebar-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 0;
+}
+
+.tag-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.tag-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  background: none;
+  border-radius: 6px;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  color: #333;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  text-align: left;
+}
+
+.tag-button:hover {
+  background-color: #f0f0f0;
+}
+
+.tag-button.selected {
+  background-color: #e0e0e0;
+  color: #000;
+  font-weight: 500;
+}
+
+.tag-hash {
+  color: #999;
+  font-size: 12px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Research report — paper typography + annotation vocabulary
+
+   Applied when a document shape carries meta.a6Kind === 'research-report'.
+   Scoped to `.a6-research-doc` so ordinary canvas documents keep the Inter
+   UI voice; a literature-led deep dive should read like a paper instead.
+
+   The class vocabulary below is closed — `sanitizeResearchHtml` strips any
+   class outside ALLOWED_RESEARCH_CLASSES, so model-authored HTML cannot
+   introduce new hooks.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+.text-document-content.a6-research-doc,
+.text-document-content.a6-research-doc .ProseMirror {
+  font-family: 'Charter', 'Iowan Old Style', 'Palatino Linotype', 'Georgia', 'Times New Roman', serif;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--nce-doc-fg, #1f1d1b);
+}
+
+/* Line length follows the document shape width. Do not reintroduce a ch/px
+   measure cap here — users can widen the card but cannot adjust text width
+   separately, so an internal max-width leaves an awkward empty column. */
+
+/* ── Headings ──────────────────────────────────────────────────────────── */
+
+.text-document-content.a6-research-doc h1 {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0 0 10px;
+}
+
+.text-document-content.a6-research-doc h2 {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 34px 0 12px;
+}
+
+.text-document-content.a6-research-doc h3 {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 22px 0 8px;
+}
+
+.text-document-content.a6-research-doc p {
+  margin: 14px 0;
+}
+
+/* ── Dateline (under the title) ────────────────────────────────────────── */
+
+.text-document-content.a6-research-doc .a6-doc-meta {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary, #6b6b6b);
+  margin: 0 0 28px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+/* ── Callout — a finding worth stopping on ─────────────────────────────── */
+
+.text-document-content.a6-research-doc .a6-callout {
+  margin: 22px 0;
+  padding: 14px 18px;
+  border-left: 3px solid var(--writing-accent, #DF5003);
+  background: var(--writing-accent-soft, rgba(223, 80, 3, 0.08));
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* ── Margin note — Em's own reading, distinct from what the sources say ─ */
+
+.text-document-content.a6-research-doc .a6-margin-note {
+  margin: 20px 0;
+  padding: 2px 0 2px 16px;
+  border-left: 2px solid rgba(0, 0, 0, 0.15);
+  font-style: italic;
+  font-size: 15px;
+  color: #55504b;
+}
+
+/* ── Pull quote ────────────────────────────────────────────────────────── */
+
+.text-document-content.a6-research-doc .a6-pullquote {
+  margin: 26px 0;
+  padding: 0 0 0 22px;
+  border-left: none;
+  font-size: 20px;
+  line-height: 1.45;
+  font-style: italic;
+  color: #2c2926;
+  background: transparent;
+}
+
+/* ── Citation markers ──────────────────────────────────────────────────── */
+
+/*
+ * TipTap serializes overlapping marks with link *outside* superscript, so canvas DOM is
+ * `<a …><sup class="a6-cite">n</sup></a>` even when the assembler emits the inverse.
+ * Style TipTap's structure as the primary path; keep `.a6-cite a` for assembler-only previews.
+ */
+
+.text-document-content.a6-research-doc .a6-cite {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 9.5px;
+  font-weight: 600;
+  font-style: normal;
+  white-space: nowrap;
+  /* Raised with position, not vertical-align: super — `super` on an inline-block pill
+     inflates the line box and pushes markers onto their own line mid-paragraph. */
+  position: relative;
+  top: -0.42em;
+  vertical-align: baseline;
+  line-height: 1;
+  margin-left: 1px;
+}
+
+/* Pill on the clickable unit after TipTap rewrite */
+.text-document-content.a6-research-doc a:has(> .a6-cite) {
+  display: inline-block;
+  min-width: 13px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(204, 85, 0, 0.1);
+  color: #A34400;
+  text-align: center;
+  text-decoration: none !important;
+  line-height: 14px;
+  vertical-align: baseline;
+  cursor: pointer;
+  position: relative;
+  top: -0.42em;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 9.5px;
+  font-weight: 600;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+/* Nested superscript should not double-raise or re-size once the anchor is the pill */
+.text-document-content.a6-research-doc a:has(> .a6-cite) > .a6-cite {
+  position: static;
+  top: auto;
+  margin-left: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  font-family: inherit;
+  line-height: inherit;
+}
+
+.text-document-content.a6-research-doc a:has(> .a6-cite):hover {
+  background: var(--writing-accent, #DF5003);
+  color: #fff;
+  text-decoration: none !important;
+}
+
+/* Assembler nesting (previews / non-TipTap captures): link inside superscript */
+.text-document-content.a6-research-doc .a6-cite a {
+  display: inline-block;
+  min-width: 13px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(204, 85, 0, 0.1);
+  color: #A34400;
+  text-align: center;
+  text-decoration: none !important;
+  line-height: 14px;
+  vertical-align: baseline;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.text-document-content.a6-research-doc .a6-cite a:hover {
+  background: var(--writing-accent, #DF5003);
+  color: #fff;
+  text-decoration: none !important;
+}
+
+/* Separator between numbers in a multi-source marker — hairline, no extra space */
+.text-document-content.a6-research-doc .a6-cite-sep {
+  color: var(--text-secondary, #6b6b6b);
+  font-size: 8px;
+  padding: 0 1px;
+  font-weight: 500;
+  background: transparent;
+}
+
+/* ── Sources list ──────────────────────────────────────────────────────── */
+
+.text-document-content.a6-research-doc .a6-sources {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #55504b;
+}
+
+.text-document-content.a6-research-doc .a6-sources li {
+  margin: 8px 0;
+  padding-left: 4px;
+}
+
+.text-document-content.a6-research-doc .a6-sources a {
+  color: #55504b;
+  text-decoration: underline;
+  text-decoration-color: rgba(0, 0, 0, 0.25);
+  text-underline-offset: 2px;
+}
+
+.text-document-content.a6-research-doc .a6-sources a:hover {
+  color: var(--writing-accent, #DF5003);
+  text-decoration-color: var(--writing-accent, #DF5003);
+}
+
+/* Tables in a document (a pipe table Em writes, or one pasted in).
+   Scroll horizontally inside the document column when columns exceed card width. */
+.text-document-content table,
+.text-document-content .ProseMirror table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 0.6em 0;
+}
+.text-document-content :is(th, td),
+.text-document-content .ProseMirror :is(th, td) {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.14);
+  padding: 0.4em 0.8em 0.4em 0;
+  text-align: left;
+  vertical-align: top;
+}
+.text-document-content th,
+.text-document-content .ProseMirror th {
+  font-weight: 700;
+  border-bottom-color: rgba(0, 0, 0, 0.4);
+}

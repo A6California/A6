@@ -1,0 +1,125 @@
+[
+  {
+    "task": "T7",
+    "turns": [
+      {
+        "turn": 1,
+        "ask": "5 days left to right, travel legs marked",
+        "calls": 1,
+        "tools": [
+          "execute_canvas_program"
+        ],
+        "lies": 0,
+        "landed": true,
+        "problems": [],
+        "touched": 24
+      },
+      {
+        "turn": 2,
+        "ask": "Swap the fjord cruise (to day 3) and the Bryggen walk (to day 4)",
+        "calls": 1,
+        "tools": [
+          "change_board"
+        ],
+        "lies": 0,
+        "landed": true,
+        "problems": [],
+        "touched": 2
+      },
+      {
+        "turn": 3,
+        "ask": "Make travel legs stand out; add \"Pack rain jackets\" under day 1",
+        "calls": 1,
+        "tools": [
+          "execute_canvas_program"
+        ],
+        "lies": 0,
+        "landed": true,
+        "problems": [],
+        "touched": 12
+      }
+    ]
+  },
+  {
+    "task": "T8",
+    "turns": [
+      {
+        "turn": 1,
+        "ask": "10 options in quadrants, axes labelled",
+        "calls": 1,
+        "tools": [
+          "execute_canvas_program"
+        ],
+        "lies": 0,
+        "landed": true,
+        "problems": [],
+        "touched": 22
+      },
+      {
+        "turn": 2,
+        "ask": "Offline mode becomes low effort; add Dark mode",
+        "calls": 1,
+        "tools": [
+          "execute_canvas_program"
+        ],
+        "lies": 0,
+        "landed": true,
+        "problems": [],
+        "touched": 16
+      },
+      {
+        "turn": 3,
+        "ask": "Title the quick wins \"Do first\" and make it stand out",
+        "calls": 1,
+        "tools": [
+          "execute_canvas_program"
+        ],
+        "lies": 0,
+        "landed": true,
+        "problems": [],
+        "touched": 3
+      }
+    ]
+  },
+  {
+    "task": "T10",
+    "turns": [
+      {
+        "turn": 1,
+        "ask": "Phone login: email, password, Log in, Forgot password link",
+        "calls": 1,
+        "tools": [
+          "execute_canvas_program"
+        ],
+        "lies": 0,
+        "landed": true,
+        "problems": [],
+        "touched": 18
+      },
+      {
+        "turn": 2,
+        "ask": "Apple and Google buttons above the form, \"or\" divider",
+        "calls": 1,
+        "tools": [
+          "execute_canvas_program"
+        ],
+        "lies": 0,
+        "landed": true,
+        "problems": [],
+        "touched": 23
+      },
+      {
+        "turn": 3,
+        "ask": "A Forgot password screen beside it, arrow from the link",
+        "calls": 1,
+        "tools": [
+          "execute_canvas_program"
+        ],
+        "lies": 0,
+        "landed": true,
+        "problems": [],
+        "touched": 18
+      }
+    ]
+  }
+]

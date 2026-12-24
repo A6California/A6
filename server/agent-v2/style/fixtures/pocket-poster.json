@@ -1,0 +1,155 @@
+{
+  "format": 1,
+  "id": "pocket-poster-grid",
+  "name": "Pocket Poster Grid",
+  "about": "A playful, confident overview sheet of 15 small colour-blocked poster cards, each in its own type voice. It suits manifestos, principle collections and editorial series with a lot of personality.",
+  "confidence": "medium",
+  "sources": [],
+  "page": {
+    "orientation": "portrait",
+    "aspect": "4:5",
+    "series": true
+  },
+  "palette": {
+    "paper": "#F2EFE9",
+    "ink": "#111111",
+    "muted": "#8A8A86",
+    "surface": "#FFFFFF",
+    "rule": "#DDD9D0",
+    "accents": [
+      "#2B4FB5",
+      "#EE6A22",
+      "#D92B26",
+      "#F08F8A",
+      "#6DB57E",
+      "#F2E36B",
+      "#9CCDEB",
+      "#4F7FB0"
+    ]
+  },
+  "type": {
+    "display": {
+      "family": "sans",
+      "character": "heavy tight grotesque, with a tall condensed high-contrast serif as a second voice",
+      "weight": 700,
+      "case": "title",
+      "tracking": "tight",
+      "scale": 4,
+      "italic": false
+    },
+    "heading": {
+      "family": "sans",
+      "character": "bold neo-grotesque, or a condensed Didone serif in caps",
+      "weight": 700,
+      "case": "title",
+      "tracking": "tight",
+      "scale": 2.2,
+      "italic": false
+    },
+    "body": {
+      "family": "sans",
+      "character": "small neutral grotesque; sometimes a typewriter mono or an italic serif",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": "normal",
+      "scale": 1,
+      "italic": false
+    },
+    "label": {
+      "family": "sans",
+      "character": "light, large, low-contrast card numerals in the top-right corner; tiny caps for the footer",
+      "weight": 300,
+      "case": "upper",
+      "tracking": "normal",
+      "scale": 1.6,
+      "italic": false
+    },
+    "emphasis": {
+      "family": "serif",
+      "character": "light italic Didone serif",
+      "weight": 400,
+      "case": "sentence",
+      "tracking": "normal",
+      "scale": 1,
+      "italic": true
+    }
+  },
+  "grid": {
+    "columns": 5,
+    "margin": 0.07,
+    "gutter": 0.01,
+    "align": "left"
+  },
+  "spacing": {
+    "density": "balanced",
+    "unit": 0.02
+  },
+  "hierarchy": [
+    "main title",
+    "card grid",
+    "card number",
+    "card headline",
+    "card body",
+    "subtitle",
+    "footer wordmark"
+  ],
+  "line": {
+    "weight": "hairline",
+    "character": "clean",
+    "corners": "square"
+  },
+  "motifs": [
+    {
+      "id": "card-number",
+      "role": "page counter",
+      "description": "Large thin two-digit numeral in a tint of the card's colour, top-right of each card",
+      "position": "top-right",
+      "repeats": true
+    },
+    {
+      "id": "poster-card",
+      "role": "frame",
+      "description": "Tall rectangular card with square corners and a subtle paper or fold texture, set in a tight grid",
+      "position": "grid",
+      "repeats": true
+    },
+    {
+      "id": "footer",
+      "role": "footer",
+      "description": "Small footer wordmark at left with a tagline beneath, and a tiny edition note at right, above a hairline rule",
+      "position": "bottom",
+      "repeats": false
+    },
+    {
+      "id": "eyebrow",
+      "role": "label",
+      "description": "Tiny grey caps label above the title",
+      "position": "top-left",
+      "repeats": false
+    }
+  ],
+  "diagrams": {
+    "preferred": [
+      "none"
+    ],
+    "look": "No diagrams. Type and colour carry each card, and one card has a faint graph-paper grid background."
+  },
+  "imagery": "none",
+  "illustration": {
+    "use": false,
+    "brief": "",
+    "palette": [],
+    "size": "spot"
+  },
+  "variation": "Each card swaps background colour (saturated blue, orange, red, pink, green, yellow, pale tints, or off-white paper), typeface voice (bold grotesque, condensed Didone caps, italic serif, typewriter mo",
+  "avoid": [
+    "photography",
+    "gradients and shadows",
+    "rounded corners",
+    "diagram graphics",
+    "more than one colour family per card",
+    "centered long paragraphs",
+    "decorative borders"
+  ],
+  "notes": []
+}

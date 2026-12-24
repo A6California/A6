@@ -1,0 +1,35 @@
+name: em-policy
+
+# A pull request that changes what Em is told must change docs/EM_POLICY.md
+# with it, or say "Policy: unchanged — <why>" in its body. Its own workflow so
+# that editing the PR body re-runs this check alone, not the whole of ci.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: em-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    # Drafts skip it, like ci; marking the PR ready runs it (docs/CI.md).
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Changes to what Em is told say so (docs/EM_POLICY.md)
+        env:
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node --test scripts/check-em-policy.test.mjs
+          node scripts/check-em-policy.mjs --base "$EVENT_BASE_SHA" --head "$GITHUB_SHA"

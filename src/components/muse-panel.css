@@ -1,0 +1,1637 @@
+/*
+ * Em panel — every Em rule lives here, once. Token-only values
+ * (docs/DESIGN_SYSTEM.md → “Em panel”, “Task card”).
+ *
+ *   Georgia (--font-content): what you write, what Em writes back, the composer.
+ *   Inter (--font-ui): the header, traces, task card, queue, arrivals, buttons.
+ *   Yellow (--action): Send, Apply, the active step, link underlines, focus.
+ *
+ * Two frames share the inside: the docked pane (.agent-chat-panel, the app)
+ * and the floating panel (.em-panel, /canvas-bench). The pane resize handle
+ * is PaneResizeHandle's (.pane-resize-handle in shell.css).
+ *
+ * Sections: frame · header · needs-key · messages · markdown · traces ·
+ * reply actions · approval · task card · queue · arrivals · composer ·
+ * focus · reduced motion.
+ */
+
+/* ── Frame ──────────────────────────────────────────────────────────────── */
+
+/* Docked: reserves canvas space; the pane never covers the board. */
+.agent-chat-panel {
+  box-sizing: border-box;
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 min(var(--chat-panel-width), 45%);
+  width: min(var(--chat-panel-width), 45%);
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  background-color: var(--surface-chrome);
+  border-left: 1px solid var(--divider);
+}
+
+/* Single 44px top rail: Em's identity sits on the left while global chrome actions float on the right. */
+.app-layout .canvas-view .agent-chat-panel .agent-header {
+  height: var(--app-chrome-height);
+  padding-right: calc(var(--app-chrome-actions-w, 108px) + var(--space-4));
+  border-bottom: 1px solid var(--divider);
+}
+
+/* In narrow 3-pane layouts, keep Em's identity cleanly below the floating top-right chrome actions. */
+@container (max-width: 270px) {
+  .app-layout .canvas-view .agent-chat-panel .agent-header {
+    height: auto;
+    min-height: calc(var(--app-chrome-height) + var(--control-h));
+    padding-top: var(--app-chrome-height);
+    padding-right: var(--space-4);
+  }
+  .app-layout .canvas-view .agent-chat-panel .em-header__identity {
+    height: var(--control-h);
+  }
+}
+
+/* Floating: the canvas-bench overlay. */
+.em-panel {
+  box-sizing: border-box;
+  position: absolute;
+  top: calc(var(--app-chrome-height) + var(--space-1)); /* clears the corner Em toggle */
+  right: var(--space-3);
+  bottom: var(--space-4);
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--chat-panel-width), calc(100vw - 2 * var(--space-3)));
+  min-width: 0;
+  overflow: hidden;
+  background: var(--surface-chrome);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font-ui);
+}
+
+.em-panel__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 700px) {
+  .agent-chat-panel {
+    flex-basis: min(var(--chat-panel-width), 85%);
+    width: min(var(--chat-panel-width), 85%);
+  }
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+
+.agent-header,
+.em-panel__header {
+  box-sizing: border-box;
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: var(--pane-header-h);
+  padding: 0 var(--space-4);
+  background-color: var(--surface-chrome);
+}
+
+/* Messages scroll under the header through a short paper fade below the 1px bottom divider. */
+.agent-header::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 1px);
+  right: 0;
+  left: 0;
+  z-index: 5;
+  height: var(--space-3);
+  background: linear-gradient(to bottom, var(--surface-chrome), transparent);
+  pointer-events: none;
+}
+
+.em-header__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Em's mark, in ink, in front of its name: the one place the flower lives. */
+.em-header__mark {
+  flex-shrink: 0;
+  color: var(--text-primary);
+}
+
+/* “Em”: matches the 44px top rail titles (Nov 19, Notes › Board journal). */
+.em-panel__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  font-weight: var(--weight-medium);
+  color: var(--text-primary);
+}
+
+/* ── Needs a key ────────────────────────────────────────────────────────── */
+
+.em-panel__empty {
+  margin: var(--space-3) var(--space-4) 0;
+  font-family: var(--font-content);
+  font-size: var(--content-sm);
+  line-height: var(--content-leading-sm);
+  font-weight: var(--weight-regular);
+  color: var(--text-secondary);
+}
+
+/* ── Messages ───────────────────────────────────────────────────────────── */
+
+.chat-messages,
+.em-panel__messages {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+}
+
+.em-messages-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.agent-chat-scroll {
+  padding: var(--space-2) var(--space-4) var(--space-5);
+}
+
+.em-panel__messages {
+  padding: var(--space-3);
+}
+
+.chat-message,
+.em-bubble {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chat-message.user { align-items: flex-end; }
+.chat-message.assistant { align-items: flex-start; }
+
+/* The conversation is content: Georgia at the reading size. */
+.chat-message-content,
+.em-bubble {
+  min-width: 0;
+  font-family: var(--font-content);
+  font-size: var(--content-sm);
+  line-height: var(--content-leading-sm);
+  font-weight: var(--weight-regular);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Floating panel renders raw text, so keep the writer's line breaks.
+   The docked chat does the same for the person's own message. Em's reply
+   stays markdown, which would otherwise fold a single Enter into a space
+   and turn a typed list marker into a list tag. */
+.em-bubble,
+.chat-message.user .chat-message-content,
+.chat-message-text--plain {
+  white-space: pre-wrap;
+}
+
+/* Your message: a compact sunken bubble with a subtle tail corner. */
+.chat-message.user .chat-message-content,
+.em-bubble--user {
+  align-self: flex-end;
+  max-width: var(--em-user-max);
+  padding: 9px 13px;
+  border-radius: var(--radius-md) var(--radius-md) var(--radius-xs) var(--radius-md);
+  background-color: var(--surface-sunken);
+}
+
+/* Em's reply: no bubble, a comfortable measure. */
+.chat-message.assistant .chat-message-content,
+.em-bubble--assistant {
+  align-self: stretch;
+  max-width: var(--em-assistant-max);
+}
+
+/* ── Markdown (Em's replies) ────────────────────────────────────────────── */
+
+.chat-markdown {
+  display: block;
+}
+
+.chat-markdown > :first-child { margin-top: 0; }
+.chat-markdown > :last-child { margin-bottom: 0; }
+
+.chat-markdown p {
+  margin: 0 0 var(--space-2);
+}
+
+/* Em writes in Georgia, which has no semibold, so headings stay regular
+   and one step up in size carries the hierarchy. */
+.chat-markdown h1,
+.chat-markdown h2,
+.chat-markdown h3,
+.chat-markdown h4,
+.chat-markdown h5,
+.chat-markdown h6 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: var(--weight-regular);
+}
+
+.chat-markdown strong,
+.chat-markdown b {
+  font-weight: var(--weight-semibold);
+}
+
+.chat-markdown ul,
+.chat-markdown ol {
+  margin: var(--space-2) 0;
+  padding-left: 1.3em;
+}
+
+.chat-markdown ul { list-style: disc outside; }
+.chat-markdown ol { list-style: decimal outside; }
+.chat-markdown li { display: list-item; }
+
+.chat-markdown li > ul,
+.chat-markdown li > ol {
+  margin: 0;
+}
+
+.chat-markdown blockquote {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.chat-markdown hr {
+  margin: var(--space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.chat-markdown table {
+  display: block;
+  max-width: 100%;
+  margin: var(--space-2) 0;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.chat-markdown th,
+.chat-markdown td {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  text-align: left;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.chat-markdown th {
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* Links are ochre text, no underline until hover or keyboard focus — same as in documents. */
+.chat-markdown a,
+.em-panel__empty a {
+  border-radius: var(--radius-xs);
+  color: var(--link);
+  text-decoration-line: none;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.chat-markdown a:hover,
+.chat-markdown a:focus-visible,
+.em-panel__empty a:hover,
+.em-panel__empty a:focus-visible {
+  text-decoration-line: underline;
+}
+
+.chat-markdown code,
+.chat-markdown pre {
+  font-family: var(--font-mono);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+}
+
+.chat-markdown pre {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  white-space: pre-wrap;
+  overflow-x: hidden;
+}
+
+.chat-markdown pre code {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* ── Traces: what Em is doing, in the interface's voice ─────────────────── */
+
+/* Two live lines while Em works; then one quiet toggle that opens the list. */
+.em-traces {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-regular);
+  color: var(--text-tertiary);
+  white-space: normal;
+}
+
+.em-traces li {
+  margin: 0;
+}
+
+.em-traces__live {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.em-traces__dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--label-gap);
+  border-radius: 50%;
+  background: var(--text-tertiary);
+  animation: em-trace-pulse 1.4s ease-in-out infinite;
+}
+
+/* Em's flower until her first words: one plain, slow fade. */
+.em-traces__em {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-right: var(--label-gap);
+  color: var(--text-secondary);
+  animation: em-em-fade 1.8s ease-in-out infinite;
+}
+
+@keyframes em-em-fade {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 0.3; }
+}
+
+@keyframes em-trace-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.25; transform: scale(0.6); }
+}
+
+.em-traces__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.em-traces__prev {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* “· 42s”: dimmer than the step, never truncated away. */
+.em-traces__elapsed {
+  flex-shrink: 0;
+  margin-left: var(--space-1);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hugs its text (so the focus ring does too), nudged out 4px for air. */
+.em-traces__toggle {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: calc(100% + 2 * var(--space-1));
+  margin: 0 calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  font: inherit;
+  color: var(--text-tertiary);
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.em-traces__toggle:hover {
+  color: var(--text-secondary);
+}
+
+.em-traces__chevron {
+  flex-shrink: 0;
+  transition: transform var(--transition-fast);
+}
+
+.em-traces__toggle[aria-expanded="true"] .em-traces__chevron {
+  transform: rotate(90deg);
+}
+
+.em-traces__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.em-traces__count {
+  flex-shrink: 0;
+}
+
+.em-traces__count::before {
+  content: '· ';
+}
+
+/* The expanded list lines up with the toggle's label (12px chevron + gap). */
+.em-traces__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0 0 0 var(--space-4);
+  list-style: none;
+}
+
+.em-traces__repeat {
+  margin-left: var(--space-1);
+}
+
+.em-traces__model {
+  margin-top: 2px;
+  color: var(--text-tertiary);
+}
+
+.em-traces__meta-only {
+  color: var(--text-tertiary);
+}
+
+/* “1 edit didn't land”: quiet, but not dimmer than the steps above it. */
+.em-traces__missed {
+  margin: 2px 0 0;
+  padding: 0 0 0 var(--space-4);
+  color: var(--text-secondary);
+}
+
+/* A reply the page cut off (reload, close): one quiet line, set like the trail. */
+.em-turn-interrupted {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--text-secondary);
+}
+
+/* ── Message actions & reactions: quiet, centered, borderless hover row ─── */
+
+.em-message-foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-height: 22px;
+  margin-top: 2px;
+}
+
+/* On user bubbles, tuck Em's ✓ reaction neatly right beneath the bubble corner. */
+.chat-message.user .em-message-foot--has-reactions,
+.em-bubble--user .em-message-foot--has-reactions {
+  z-index: 2;
+}
+
+/* Centered, completely transparent & borderless so moving over chats stays quiet and never covers text. */
+.em-reply-actions {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-fast);
+}
+
+.chat-message:hover .em-reply-actions,
+.em-bubble:hover .em-reply-actions,
+.em-reply-actions:focus-within,
+.em-reply-actions.is-open,
+.em-reply-actions:has(.is-copied) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* On Em's replies the row keeps React on the right end of the centered group. */
+.chat-message.assistant .em-reply-actions,
+.em-bubble--assistant .em-reply-actions {
+  flex-direction: row-reverse;
+}
+
+.em-reply-actions__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 22px;
+  min-width: 22px;
+  justify-content: center;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  font-weight: var(--weight-regular);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.em-reply-actions__button:hover,
+.em-reply-actions__button[aria-expanded="true"] {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+.em-reply-actions__button--notes:hover { color: var(--writing-accent); }
+.em-reply-actions__button--board:hover { color: var(--link); }
+
+.em-reply-actions__button:active {
+  background: var(--surface-pressed);
+}
+
+/* Time is information, not a control: the interface face, quiet ink. */
+.em-reply-actions__time {
+  margin-inline: var(--space-1);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Compact, airy reaction picker with color-coded icons echoing our top-rail call-out language. */
+.em-reaction-tray {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  animation: em-reaction-tray-in var(--transition-fast) ease-out;
+}
+
+@keyframes em-reaction-tray-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.em-reaction-tray--below {
+  top: calc(100% + 6px);
+  bottom: auto;
+  animation-name: em-reaction-tray-in-below;
+}
+
+@keyframes em-reaction-tray-in-below {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.em-reaction-tray__glyph {
+  display: inline-grid;
+  place-items: center;
+  width: var(--icon-button);
+  height: var(--icon-button);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: transform var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+}
+
+/* Duotone reaction glyphs: crisp 2.1px strokes with a soft 15% semantic tint fill. */
+.em-reaction-glyph:not(.em-reaction-glyph--circle) path,
+.em-reaction-glyph--circle circle {
+  fill: color-mix(in srgb, currentColor 15%, transparent);
+}
+.em-reaction-glyph--circle path {
+  fill: none;
+}
+
+.em-reaction-tray__glyph--up { color: var(--reaction-up); }
+.em-reaction-tray__glyph--down { color: var(--reaction-down); }
+.em-reaction-tray__glyph--heart { color: var(--reaction-heart); }
+.em-reaction-tray__glyph--idea { color: var(--reaction-idea); }
+.em-reaction-tray__glyph--check { color: var(--writing-accent); }
+.em-reaction-tray__glyph--celebrate { color: var(--reaction-celebrate); }
+.em-reaction-tray__glyph--thanks { color: var(--reaction-thanks); }
+
+.em-reaction-tray__glyph:hover {
+  background: var(--surface-hover);
+  transform: translateY(-1px) scale(1.06);
+}
+
+/* Active selection: quiet surface pill matching top-rail active toggles. */
+.em-reaction-tray__glyph.is-on {
+  background: var(--surface-active);
+}
+
+/* Landed reactions: grounded white-paper capsules attached directly to the message.
+   On your bubble they overlap half-way up on the corner; on Em's reply they sit under the left edge of the text. */
+.em-reactions {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.chat-message.user .em-reactions,
+.em-bubble--user .em-reactions {
+  align-self: flex-end;
+  margin-top: -16px;
+  margin-right: 10px;
+}
+
+.chat-message.assistant .em-reactions,
+.em-bubble--assistant .em-reactions {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.em-reactions__pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-primary);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.em-reactions__pill--up { color: var(--reaction-up); }
+.em-reactions__pill--down { color: var(--reaction-down); }
+.em-reactions__pill--heart { color: var(--reaction-heart); }
+.em-reactions__pill--idea { color: var(--reaction-idea); }
+.em-reactions__pill--check { color: var(--writing-accent); }
+.em-reactions__pill--done { color: var(--status-ok); }
+.em-reactions__pill--celebrate { color: var(--reaction-celebrate); }
+.em-reactions__pill--thanks { color: var(--reaction-thanks); }
+
+.em-reactions__pill.is-mine {
+  cursor: pointer;
+}
+
+.em-reactions__pill.is-mine:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.em-reactions__pill:disabled {
+  cursor: default;
+}
+
+/* After 👎: one optional line. */
+.em-down-note {
+  display: flex;
+  gap: var(--space-1);
+  width: 100%;
+  max-width: var(--em-assistant-max);
+  margin-top: var(--space-2);
+}
+
+.em-down-note__input {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-h-compact);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  color: var(--text-primary);
+}
+
+.em-down-note__input:focus-visible {
+  outline: none;
+  border-color: var(--border-strong);
+  box-shadow: var(--focus-ring);
+}
+
+.em-down-note__input::placeholder {
+  color: var(--text-placeholder);
+}
+
+.em-down-note__send {
+  height: var(--control-h-compact);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-hover);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.em-down-note__send:hover {
+  background: var(--surface-pressed);
+  color: var(--text-primary);
+}
+
+/* Where the chat crosses a day. */
+.em-day-divider {
+  align-self: center;
+  margin: var(--space-1) 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-tertiary);
+  letter-spacing: var(--tracking-label);
+}
+
+@media (hover: none) {
+  .em-reply-actions { opacity: 1; }
+}
+
+/* ── Approval: one sentence, an Apply pill, a quiet Cancel ──────────────── */
+
+.em-approval {
+  margin-top: var(--space-2);
+}
+
+.em-approval__text {
+  margin: 0;
+  font-family: var(--font-content);
+  font-size: var(--content-sm);
+  line-height: var(--content-leading-sm);
+  color: var(--text-primary);
+}
+
+.em-approval__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.em-approval__apply {
+  min-height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--action);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-medium);
+  color: var(--action-text);
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.em-approval__apply:hover {
+  background: var(--action-hover);
+}
+
+.em-approval__cancel {
+  min-height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-regular);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.em-approval__cancel:hover {
+  color: var(--text-primary);
+}
+
+/* ── Task bar: Em's plan, collapsible strip under the Em header ─────────── */
+
+.em-task-dock {
+  position: relative;
+  z-index: 11; /* above the composer's top fade */
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-4);
+}
+
+.em-task-dock:empty {
+  display: none;
+}
+
+.em-task {
+  box-sizing: border-box;
+  min-width: 0;
+  flex-shrink: 0;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 10px var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-regular);
+  color: var(--text-secondary);
+}
+
+/* Docked directly under the Em header: calm single-line strip that expands on click. */
+.em-task--top {
+  position: relative;
+  z-index: 9;
+  margin: var(--space-2) var(--space-4) 0;
+  padding: var(--space-1) var(--space-2);
+}
+
+.em-task--top.em-task--done {
+  padding: 6px var(--space-3);
+}
+
+.em-task__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.em-task__bar-toggle {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 26px;
+  padding: 2px var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.em-task__bar-toggle:hover {
+  background: var(--surface-hover);
+}
+
+.em-task__bar-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.em-task__bar-toggle--static {
+  cursor: default;
+}
+
+.em-task__bar-toggle--static:hover {
+  background: none;
+}
+
+.em-task__bar-meta--activity {
+  flex: 0 1 48%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.em-work-finished {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-tertiary);
+}
+
+.em-task__bar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--text-secondary);
+}
+
+.em-task__live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--action);
+  animation: em-trace-pulse 1.5s ease-in-out infinite;
+}
+
+.em-task__bar-meta {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.em-task__bar-meta::before {
+  content: '· ';
+}
+
+.em-task__bar-chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--text-tertiary);
+  transition: transform var(--transition-fast);
+}
+
+.em-task--top.is-expanded .em-task__bar-chevron {
+  transform: rotate(180deg);
+}
+
+.em-task__bar-stop {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 var(--space-2);
+}
+
+.em-task__title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.em-task__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) var(--space-2) var(--space-1);
+  border-top: 1px solid var(--divider);
+  list-style: none;
+}
+
+.em-task__step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-2));
+  /* Yellow washes keep at least 4px of air above and below their text. */
+  padding: 5px var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.em-task__step[data-status="done"],
+.em-task__step[data-status="skipped"] {
+  color: var(--text-tertiary);
+}
+
+/* The step Em is on: selected, so it wears the action wash. */
+.em-task__step.is-active {
+  background: var(--action-wash);
+  color: var(--text-primary);
+}
+
+.em-task__step-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--text-tertiary);
+}
+
+.em-task__step.is-active .em-task__step-icon {
+  color: var(--text-primary);
+}
+
+.em-task__step-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.em-task__tag {
+  margin-left: var(--space-1);
+  color: var(--text-tertiary);
+}
+
+.em-task__tag::before {
+  content: '· ';
+}
+
+.em-task__actions {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.em-task__action {
+  padding: 0 var(--label-gap);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.em-task__icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.em-task__action:hover,
+.em-task__icon-button:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.em-task__action:active,
+.em-task__icon-button:active {
+  background: var(--surface-pressed);
+}
+
+/* Finished: one line with a dismiss. */
+.em-task--done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.em-task__done-icon {
+  flex-shrink: 0;
+}
+
+.em-task__done-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.em-task__spin {
+  animation: em-task-spin 1.2s linear infinite;
+}
+
+@keyframes em-task-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Queue: messages held until Em finishes ─────────────────────────────── */
+
+.em-queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.em-queue__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--text-secondary);
+}
+
+.em-queue__text {
+  grid-column: 1;
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Em's instant line for a queued message: her voice, not system status. */
+.em-queue__nod {
+  grid-column: 1;
+  font-family: var(--font-content);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--text-primary);
+}
+
+.em-queue__item .em-task__icon-button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+/* ── Arrivals: background results, one quiet line each ──────────────────── */
+
+.em-arrivals {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.em-arrivals__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px var(--space-3);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--text-secondary);
+}
+
+.em-arrivals__text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Open / Show read as links: ochre text, underline on hover or focus. */
+.em-arrivals__action {
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  color: var(--link);
+  text-decoration-line: none;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.em-arrivals__action:hover,
+.em-arrivals__action:focus-visible {
+  text-decoration-line: underline;
+}
+
+.em-arrivals__item .em-task__icon-button {
+  margin-left: 0;
+}
+
+/* ── Composer ───────────────────────────────────────────────────────────── */
+
+.agent-input-card {
+  position: relative;
+  z-index: 10;
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  background-color: var(--surface-chrome);
+}
+
+/* Messages scroll under the composer through a short paper fade. */
+.agent-input-card::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--space-3));
+  right: 0;
+  left: 0;
+  z-index: 5;
+  height: var(--space-3);
+  background: linear-gradient(to bottom, transparent, var(--surface-chrome));
+  pointer-events: none;
+}
+
+/* Grid, so a long selection hint never overlaps Send in a narrow pane. */
+.agent-input-card__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px var(--space-3) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+/* Crisp elevated hairline on focus — calm paper lift rather than an aggressive yellow glow on click. */
+.agent-input-card__body:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.agent-input-card__textarea {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/*
+ * Grows cleanly from 1.5 lines (33px) to 8 lines (176px).
+ */
+.agent-input-card__textarea textarea {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: 33px;
+  min-height: 33px;
+  max-height: 176px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font-family: var(--font-content);
+  font-size: var(--content-sm);
+  line-height: 22px;
+  font-weight: var(--weight-regular);
+  color: var(--text-primary);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.agent-input-card__textarea textarea:placeholder-shown {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.agent-input-card__textarea textarea::placeholder,
+.em-panel__composer textarea::placeholder {
+  color: var(--text-placeholder);
+  opacity: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agent-input-card__textarea textarea:disabled {
+  cursor: not-allowed;
+}
+
+/* What Em will look at: compact color-coded context chips. */
+.agent-input-card__context-hint {
+  display: inline-flex;
+  grid-column: 1;
+  grid-row: 2;
+  align-items: center;
+  align-self: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.agent-input-card__context-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 2px 7px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-xs);
+  background: var(--surface-chrome);
+  overflow: hidden;
+}
+.agent-input-card__context-item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-input-card__context-item > svg {
+  flex-shrink: 0;
+}
+.agent-input-card__context-item--notes > svg { color: var(--writing-accent); }
+.agent-input-card__context-item--selection > svg { color: var(--canvas-selected); }
+
+.agent-input-card__footer {
+  display: flex;
+  grid-column: 2;
+  grid-row: 2;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* Send: neutral paper when idle, vibrant action yellow when ready to send. */
+.agent-input-card__send {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-button);
+  height: var(--icon-button);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--action);
+  color: var(--action-text);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.agent-input-card__send svg {
+  width: 14px;
+  height: 14px;
+}
+
+.agent-input-card__send:not(:disabled):hover {
+  background-color: var(--action-hover);
+}
+
+.agent-input-card__send:disabled {
+  background-color: var(--surface-active);
+  color: var(--text-tertiary);
+  cursor: default;
+}
+
+/* Stop: an ink circle while Em works. */
+.agent-input-card__send--stop {
+  background-color: var(--text-primary);
+  color: var(--text-inverse);
+}
+
+.agent-input-card__send--stop svg {
+  width: 11px;
+  height: 11px;
+}
+
+.agent-input-card__send--stop:not(:disabled):hover {
+  background-color: var(--surface-inverse);
+}
+
+/* Floating panel composer (canvas-bench). */
+.em-panel__composer {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.em-panel__composer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  max-height: 184px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  outline: none;
+  resize: none;
+  background: var(--surface);
+  font-family: var(--font-content);
+  font-size: var(--content-sm);
+  line-height: 23px; /* whole pixels: EmPanel sizes the field in lines, two lines = 46px */
+  font-weight: var(--weight-regular);
+  color: var(--text-primary);
+}
+
+.em-panel__send {
+  align-self: flex-end;
+  min-height: var(--control-h-compact);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--action);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  font-weight: var(--weight-medium);
+  color: var(--action-text);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), opacity var(--transition-fast);
+}
+
+.em-panel__send:not(:disabled):hover {
+  background: var(--action-hover);
+}
+
+.em-panel__send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.em-panel__send--stop {
+  background: var(--text-primary);
+  color: var(--text-inverse);
+}
+
+.em-panel__send--stop:not(:disabled):hover {
+  background: var(--surface-inverse);
+}
+
+/* ── Focus: keyboard focus always shows; mouse focus never draws a ring ── */
+
+.chat-markdown a:focus-visible,
+.em-panel__empty a:focus-visible,
+.em-traces__toggle:focus-visible,
+.em-reply-actions__button:focus-visible,
+.em-reaction-tray__glyph:focus-visible,
+.em-reactions__pill:focus-visible,
+.em-down-note__send:focus-visible,
+.em-approval__apply:focus-visible,
+.em-approval__cancel:focus-visible,
+.em-task__action:focus-visible,
+.em-task__icon-button:focus-visible,
+.em-arrivals__action:focus-visible,
+.agent-input-card__send:focus-visible,
+.em-panel__send:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.em-panel__composer textarea:focus-visible {
+  border-color: var(--border-strong);
+  box-shadow: var(--focus-ring);
+}
+
+/* ── Reduced motion ─────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .em-traces__dot,
+  .em-traces__em,
+  .em-task__spin,
+  .em-task__live-dot,
+  .em-reaction-tray {
+    animation: none;
+  }
+
+  .em-reaction-tray__glyph:hover {
+    transform: none;
+  }
+
+  .em-traces__chevron,
+  .em-task__bar-chevron,
+  .em-task__bar-toggle,
+  .em-reply-actions,
+  .em-reply-actions__button,
+  .em-reaction-tray__glyph,
+  .em-reactions__pill,
+  .agent-input-card__body,
+  .agent-input-card__send {
+    transition: none;
+  }
+}
+
+/* Comment pin thread: which spot this conversation is about, a way back, Resolve. */
+.em-pin-thread {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--pane-inset) var(--space-2);
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-chrome);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--text-primary);
+  position: relative;
+  z-index: 11;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.em-pin-thread__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.em-pin-thread__title > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.em-pin-thread__back,
+.em-pin-thread__resolve {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-xs);
+  padding: 2px 6px;
+}
+
+.em-pin-thread__back {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+}
+
+.em-pin-thread__back:hover,
+.em-pin-thread__resolve:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.em-pin-thread__back:focus-visible,
+.em-pin-thread__resolve:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Tinted edge on the sidebar composer while viewing a comment pin thread. */
+.agent-input-card.is-comment-thread .agent-input-card__body,
+.em-panel__composer.is-comment-thread {
+  border-color: var(--action);
+  box-shadow: var(--focus-ring);
+}

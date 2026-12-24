@@ -1,0 +1,43 @@
+/**
+ * Curated Lucide ids for canvas icon stamps.
+ * Kept import-free so Vite config can exclude these modules from prebundle
+ * (prebundle drops the `__iconData` named export used for SVG export).
+ */
+export const CANVAS_ICON_IDS = [
+  'lightbulb',
+  'heart',
+  'star',
+  'flag',
+  'check',
+  'circle-alert',
+  'message-circle',
+  'users',
+  'user',
+  'target',
+  'clock',
+  'calendar',
+  'file-text',
+  'image',
+  'link',
+  'bookmark',
+  'book',
+  'folder',
+  'arrow-right',
+  'arrow-up',
+  'plus',
+  'search',
+  'settings',
+  'sparkles',
+  'palette',
+  'pencil',
+  'camera',
+  'play',
+  'home',
+  'globe',
+  'zap',
+  'lock',
+  'tag',
+  'map-pin',
+  'rocket',
+  'brain',
+]
