@@ -15,6 +15,7 @@ import { CANVAS_FRAME_MOVED_EVENT } from '../lib/canvas-frame.js'
 import { useJobArrivalShell } from '../hooks/useJobArrivalShell.js'
 import { notesShortcut, notesPane, useNotesPane } from '../services/notesPane.js'
 import { NARROW_PANE_BREAKPOINT, newlyOpenedPane, planNarrowPaneCollapse } from '../lib/narrow-pane-collapse.js'
+import { isBackslashShortcut, isQuietMode, planQuietModeToggle } from '../lib/quiet-mode.js'
 import { surfaceIdFromPath } from '../services/emBoardActivity.js'
 import { registerAppNavigator } from '../services/appNavigator.js'
 import { useVoiceModeEnabled } from '../hooks/useVoiceModeEnabled.js'
@@ -72,6 +73,52 @@ function useNarrowPaneAutoCollapse({ isSidebarVisible, setSidebarVisible, emOpen
     if (action.closeEm) setEmOpen(false)
     if (action.closeNotes) notesPane.close()
   }, [narrow, isSidebarVisible, setSidebarVisible, emOpen, setEmOpen, notesOpen])
+}
+
+function useQuietMode({ isSidebarVisible, setSidebarVisible, emOpen, setEmOpen, handleSidebarToggle }) {
+  const notesOpen = useNotesPane((s) => s.open)
+  const quietSavedRef = useRef(null)
+  const panesRef = useRef({ sidebar: isSidebarVisible, em: emOpen })
+  panesRef.current = { sidebar: isSidebarVisible, em: emOpen }
+  const prevPanesRef = useRef({ sidebar: isSidebarVisible, em: emOpen, notes: notesOpen })
+
+  useEffect(() => {
+    const prev = prevPanesRef.current
+    const curr = { sidebar: isSidebarVisible, em: emOpen, notes: notesOpen }
+    prevPanesRef.current = curr
+    if (newlyOpenedPane(prev, curr)) quietSavedRef.current = null
+  }, [isSidebarVisible, emOpen, notesOpen])
+
+  const toggleQuietMode = useCallback(() => {
+    const notesState = useNotesPane.getState()
+    const { next, saved } = planQuietModeToggle(
+      { sidebar: panesRef.current.sidebar, em: panesRef.current.em, notes: notesState.open, notesTarget: notesState.target },
+      quietSavedRef.current,
+    )
+    quietSavedRef.current = saved
+    panesRef.current = { sidebar: next.sidebar, em: next.em }
+    setSidebarVisible(next.sidebar)
+    setEmOpen(next.em)
+    if (next.notes) notesPane.open(next.notesTarget || 'journal')
+    else if (notesState.open) notesPane.close()
+  }, [setSidebarVisible, setEmOpen])
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.repeat || !isBackslashShortcut(event)) return
+      if (document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      if (event.shiftKey) handleSidebarToggle()
+      else toggleQuietMode()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [handleSidebarToggle, toggleQuietMode])
+
+  return {
+    quietMode: isQuietMode({ sidebar: isSidebarVisible, em: emOpen, notes: notesOpen }),
+    toggleQuietMode,
+  }
 }
 
 function handleVoiceHotkeys(event, boardSurface, pathname, voiceEnabled) {
@@ -341,6 +388,7 @@ export function AppLayout() {
   const handleSidebarToggle = useCallback(() => {
     setSidebarVisible((prev) => !prev)
   }, [setSidebarVisible])
+  const { quietMode, toggleQuietMode } = useQuietMode({ isSidebarVisible, setSidebarVisible, emOpen, setEmOpen, handleSidebarToggle })
 
   useEffect(() => {
     const onKey = (event) => {
@@ -372,7 +420,7 @@ export function AppLayout() {
   })
 
   return (
-    <ShellContext.Provider value={{ emOpen, setEmOpen, setSidebarVisible, openSettings, settingsOpen, openSwitcher, openWelcomeCard, startNuxTour: nux.startNuxTour }}>
+    <ShellContext.Provider value={{ emOpen, setEmOpen, setSidebarVisible, openSettings, settingsOpen, openSwitcher, openWelcomeCard, startNuxTour: nux.startNuxTour, quietMode, toggleQuietMode }}>
       <div className={`app-layout${isSidebarVisible ? ' app-layout--nav-open' : ''}`} style={{ '--persistent-sidebar-width': `${sidebarWidth}px` }}>
         <div className="app-layout__content" ref={contentRef}>
           <main className="app-layout__main">

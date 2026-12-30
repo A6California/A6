@@ -58,3 +58,10 @@ export function shouldRequestVoiceToolFollowUp(name, result, turnHadSpeech = fal
   }
   return !(QUIET_VIEW_VOICE_TOOL_SET.has(name) && turnHadSpeech)
 }
+
+/** Quiet sidebar eyebrow for a voice-delegated task persisted to the board thread. */
+export function voiceWorkRecordLabel(kind = '') {
+  if (kind === 'research') return 'From voice · Research'
+  if (kind === 'build' || kind === 'quick_edit') return 'From voice · Board edit'
+  return 'From voice'
+}

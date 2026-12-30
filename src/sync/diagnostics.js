@@ -166,23 +166,45 @@ function hashId(value) {
   return createHash('sha256').update(String(value)).digest('hex').slice(0, 16)
 }
 
+/** What the person said: the verdict or reaction, whether it is on, and their note. */
+function feedbackVerdict(row) {
+  return {
+    ...(row.verdict ? { verdict: String(row.verdict) } : {}),
+    ...(row.reaction ? { reaction: String(row.reaction) } : {}),
+    ...(typeof row.on === 'boolean' ? { on: row.on } : {}),
+    ...(row.note ? { note: String(row.note).slice(0, 500) } : {}),
+  }
+}
+
+/** Where it came from: the panel, the agent and prompt version, and the model when known. */
+function feedbackSource(row) {
+  return {
+    source: String(row.source || 'panel'),
+    agentType: String(row.agentType || 'home'),
+    promptVersion: String(row.promptVersion || ''),
+    ...(row.model ? { model: String(row.model) } : {}),
+  }
+}
+
+/** The turn it joins: a hash of the message id, the turn id, and the context card. */
+function feedbackLinks(row) {
+  const context = sharedContext(row.context)
+  return {
+    message: hashId(row.messageId || row.id || ''),
+    ...(typeof row.turnId === 'string' ? { turnId: row.turnId } : {}),
+    ...(context ? { context } : {}),
+  }
+}
+
 /** A rating or reaction as it is sent: the verdict and the person's note, never Em's reply. */
 export function toSharedFeedback(row) {
   if (!isObject(row)) return null
   return {
     at: String(row.timestamp || ''),
     kind: row.kind || 'rating',
-    ...(row.verdict ? { verdict: String(row.verdict) } : {}),
-    ...(row.reaction ? { reaction: String(row.reaction) } : {}),
-    ...(typeof row.on === 'boolean' ? { on: row.on } : {}),
-    ...(row.note ? { note: String(row.note).slice(0, 500) } : {}),
-    source: String(row.source || 'panel'),
-    agentType: String(row.agentType || 'home'),
-    promptVersion: String(row.promptVersion || ''),
-    ...(row.model ? { model: String(row.model) } : {}),
-    message: hashId(row.messageId || row.id || ''),
-    ...(typeof row.turnId === 'string' ? { turnId: row.turnId } : {}),
-    ...(sharedContext(row.context) ? { context: sharedContext(row.context) } : {}),
+    ...feedbackVerdict(row),
+    ...feedbackSource(row),
+    ...feedbackLinks(row),
   }
 }
 
@@ -197,20 +219,34 @@ function sharedContext(context) {
   }
   if (typeof out.error === 'string') out.error = scrubError(out.error)
   // Compacted again, as turn rows are: an odd row cannot carry anything but short names and numbers.
+  compactContextNames(out)
+  compactContextStrings(out)
+  compactContextNumbers(out)
+  if (out.ok !== undefined) out.ok = out.ok === true
+  return Object.keys(out).length ? out : null
+}
+
+/** Tool and skill lists: name-shaped strings only, at most 80. */
+function compactContextNames(out) {
   for (const key of ['toolsCalled', 'toolsOffered', 'skills']) {
     if (out[key] !== undefined) out[key] = (Array.isArray(out[key]) ? out[key] : []).filter((name) => typeof name === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(name)).slice(0, 80)
   }
+}
+
+/** Ids and names: strings cut to 80 characters; anything else is dropped. */
+function compactContextStrings(out) {
   for (const key of ['turnId', 'traceId', 'turnAt', 'profile', 'model', 'reasoningMode', 'intent', 'appVersion']) {
-    if (out[key] !== undefined) {
-      if (typeof out[key] === 'string') out[key] = out[key].slice(0, 80)
-      else delete out[key]
-    }
+    if (out[key] === undefined) continue
+    if (typeof out[key] === 'string') out[key] = out[key].slice(0, 80)
+    else delete out[key]
   }
+}
+
+/** Rounds and milliseconds: finite numbers only. */
+function compactContextNumbers(out) {
   for (const key of ['rounds', 'ms']) {
     if (out[key] !== undefined && !Number.isFinite(out[key])) delete out[key]
   }
-  if (out.ok !== undefined) out.ok = out.ok === true
-  return Object.keys(out).length ? out : null
 }
 
 const FRAME_FIELDS = ['function', 'filename', 'lineno', 'colno', 'inApp', 'chunkId']
@@ -278,6 +314,54 @@ export function describeClient(platform = process.platform) {
   }
 }
 
+/** Too soon since the last run, unless forced. */
+function notDue(state, now, force) {
+  return !force && state.lastRun?.at && now - new Date(state.lastRun.at) < SEND_EVERY_MS
+}
+
+/** The request body: the install, the client, and each row as it is shared. */
+function ingestBody(state, { turns, feedback, errors }, platform) {
+  return JSON.stringify({
+    installId: state.installId,
+    client: describeClient(platform),
+    turns: turns.map(toSharedTurn).filter(Boolean),
+    feedback: feedback.map(toSharedFeedback).filter(Boolean),
+    errors: errors.map(toSharedError).filter(Boolean),
+  })
+}
+
+/**
+ * Move each cursor past what Beta took and count it in lastRun. Error reports
+ * count only when Beta answers with an `errors` count: an older Beta drops them.
+ */
+function acceptBatch(state, lastRun, { turns, feedback, errors }, answer) {
+  if (turns.length) state.cursor.turns = turns[turns.length - 1].at
+  if (feedback.length) state.cursor.feedback = feedback[feedback.length - 1].timestamp
+  if (errors.length && Number.isFinite(answer?.errors)) {
+    state.cursor.errors = errors[errors.length - 1].at
+    lastRun.errors = errors.length
+  }
+  lastRun.turns = turns.length
+  lastRun.feedback = feedback.length
+}
+
+/** POST the batch to Beta; on success move the cursors, on failure note the scrubbed error. */
+async function postBatch(state, batch, lastRun, fetchImpl, ctx) {
+  try {
+    const res = await egressFetch('diagnostics', `${betaOrigin(ctx.env)}${INGEST_PATH}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: ingestBody(state, batch, ctx.platform),
+    }, { enabled: state.enabled, fetchImpl, onEgress: ctx.onEgress })
+    if (!res.ok) throw new Error(`A6 Beta answered HTTP ${res.status}`)
+    const answer = await res.json?.().catch(() => null)
+    acceptBatch(state, lastRun, batch, answer)
+  } catch (error) {
+    lastRun.ok = false
+    lastRun.error = scrubError(error.message)
+  }
+}
+
 /**
  * Send what is new. Does nothing when sharing is off. The cursor moves only
  * after Beta accepts the batch, so a failed send is retried next time.
@@ -285,38 +369,11 @@ export function describeClient(platform = process.platform) {
 export async function sendDiagnostics(vaultRoot, { fetchImpl = globalThis.fetch, now = new Date(), force = false } = {}, ctx = {}) {
   const state = await readDiagnosticsState(vaultRoot, ctx)
   if (!state.enabled) return { sent: false, reason: 'off' }
-  if (!force && state.lastRun?.at && now - new Date(state.lastRun.at) < SEND_EVERY_MS) {
-    return { sent: false, reason: 'not-due' }
-  }
-  const { turns, feedback, errors } = await collectBatch(vaultRoot, state, ctx)
+  if (notDue(state, now, force)) return { sent: false, reason: 'not-due' }
+  const batch = await collectBatch(vaultRoot, state, ctx)
   const lastRun = { at: now.toISOString(), turns: 0, feedback: 0, errors: 0, ok: true, error: null }
-  if (turns.length || feedback.length || errors.length) {
-    try {
-      const res = await egressFetch('diagnostics', `${betaOrigin(ctx.env)}${INGEST_PATH}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          installId: state.installId,
-          client: describeClient(ctx.platform),
-          turns: turns.map(toSharedTurn).filter(Boolean),
-          feedback: feedback.map(toSharedFeedback).filter(Boolean),
-          errors: errors.map(toSharedError).filter(Boolean),
-        }),
-      }, { enabled: state.enabled, fetchImpl, onEgress: ctx.onEgress })
-      if (!res.ok) throw new Error(`A6 Beta answered HTTP ${res.status}`)
-      const answer = await res.json?.().catch(() => null)
-      if (turns.length) state.cursor.turns = turns[turns.length - 1].at
-      if (feedback.length) state.cursor.feedback = feedback[feedback.length - 1].timestamp
-      if (errors.length && Number.isFinite(answer?.errors)) {
-        state.cursor.errors = errors[errors.length - 1].at
-        lastRun.errors = errors.length
-      }
-      lastRun.turns = turns.length
-      lastRun.feedback = feedback.length
-    } catch (error) {
-      lastRun.ok = false
-      lastRun.error = scrubError(error.message)
-    }
+  if (batch.turns.length || batch.feedback.length || batch.errors.length) {
+    await postBatch(state, batch, lastRun, fetchImpl, ctx)
   }
   // Re-read: a switch turned off mid-send stays off, and one turned off and
   // on again keeps its new start, so the skipped gap is never sent.

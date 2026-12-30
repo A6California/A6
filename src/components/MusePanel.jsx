@@ -7,6 +7,8 @@ import { EmMark } from './icons/EmMark.jsx'
 import { EmConnectSlot } from './EmConnect.jsx'
 import { EmTanks } from './EmTanks.jsx'
 import { EmComposer } from './EmComposer.jsx'
+import { EmSelectionActions } from './EmSelectionActions.jsx'
+import { PUT_ON_BOARD_ASK, quoteMessage } from '../services/emQuote.js'
 import { EmMessageRow, isLiveMessageRow } from './EmMessageRow.jsx'
 import { useOpenEmSidebarOnSignal } from '../hooks/useOpenMuseSidebarOnSignal.js'
 import {
@@ -15,6 +17,7 @@ import {
   fetchActiveTask,
   fetchEmStatus,
   fetchSurfaceConversation,
+  putReplyOnBoard,
   removeTurnMessage,
   sendMessageReaction,
   skipTaskStep,
@@ -136,10 +139,37 @@ function useThrottledConversationPersist({ thread, settledThread, hydratedThread
   }, [messages, settledThread, hydratedThread, thread, anyBusy])
 }
 
+function useExternalThreadSync({ thread, setSettled, sessionStart }) {
+  useEffect(() => {
+    let cancelled = false
+    const onUpdated = (event) => {
+      if (event?.detail?.surfaceId !== thread || isAnyTurnBusy(thread)) return
+      fetchSurfaceConversation(thread)
+        .then((vault) => {
+          if (cancelled || isAnyTurnBusy(thread)) return
+          setSettled((prev) => {
+            const next = mergeLateVaultMessages(prev, vault, sessionStart.current)
+            writeLocalConversation(thread, next)
+            markGreetedIfConversation(next)
+            return next
+          })
+        })
+        .catch(() => {})
+    }
+    window.addEventListener('a6:em-conversation-updated', onUpdated)
+    return () => {
+      cancelled = true
+      window.removeEventListener('a6:em-conversation-updated', onUpdated)
+    }
+  }, [thread, setSettled, sessionStart])
+}
+
 function useSurfaceSync({ thread, live, setSettled, sessionStart }) {
   // A vault load that came while a turn ran on the thread: merged when it ends.
   const lateVault = useRef(null)
   const [hydratedThread, setHydratedThread] = useState(null)
+
+  useExternalThreadSync({ thread, setSettled, sessionStart })
 
   useEffect(() => {
     let cancelled = false
@@ -338,6 +368,33 @@ function EmMessageList({
   )
 }
 
+/**
+ * Text picked in Em's reply. Reply holds it above the text box for the next message.
+ * Put on board hands it to Em, who reads the board and picks a sticky, card or document
+ * and its place; with Em not connected it lands as a card in the middle of the view.
+ */
+function useEmPicks({ thread, inputRef, handleSend, boardReady }) {
+  const [quote, setQuote] = useState('')
+  const [quoteThread, setQuoteThread] = useState(thread)
+  if (quoteThread !== thread) {
+    setQuoteThread(thread)
+    setQuote('')
+  }
+  const reply = useCallback((text) => {
+    setQuote(text)
+    inputRef.current?.focus()
+  }, [inputRef])
+  const putOnBoard = useCallback((text) => {
+    if (handleSend(quoteMessage(text, PUT_ON_BOARD_ASK)) !== false) return
+    if (boardReady) putReplyOnBoard(text)
+  }, [handleSend, boardReady])
+  const clearQuote = useCallback(() => {
+    setQuote('')
+    inputRef.current?.focus()
+  }, [inputRef])
+  return { quote, reply, putOnBoard, clearQuote }
+}
+
 function EmPanelAside(props) {
   const {
     docked,
@@ -391,6 +448,7 @@ function EmPanelAside(props) {
     voiceActive,
     onToggleVoice,
   } = props
+  const picks = useEmPicks({ thread, inputRef, handleSend, boardReady })
 
   return (
     <aside
@@ -453,6 +511,7 @@ function EmPanelAside(props) {
           onSendDownNote={sendDownNote}
           onSkipDownNote={skipDownNote}
         />
+        <EmSelectionActions rootRef={scroller} onPutOnBoard={picks.putOnBoard} onReply={picks.reply} />
         {playing && <EmTanks onClose={() => { setPlaying(false); inputRef.current?.focus() }} />}
         <EmTaskDock
           approval={approval}
@@ -479,6 +538,8 @@ function EmPanelAside(props) {
           onStop={stopComposer}
           voiceActive={voiceActive}
           onToggleVoice={onToggleVoice}
+          quote={picks.quote}
+          onClearQuote={picks.clearQuote}
         />
       </div>
     </aside>

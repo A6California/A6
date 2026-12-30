@@ -9,8 +9,12 @@
 // Matches process.env.X, import.meta.env.X, env.X (injected env objects), the
 // bracket form with a string literal, *Env('X') helpers, and `env: ['X']` arrays.
 // Other computed reads such as process.env[key] are invisible; list those by hand.
+//
+// Scans the files git tracks plus new files git does not ignore, so gitignored
+// output (tmp-appdata/, tmp-vault/ from a Playwright run) is never read.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -48,13 +52,37 @@ const READS = [
 // Model registries list override names as `env: ['NAME', ...]`.
 const ENV_ARRAY = /\benv:\s*\[([^\]]*)\]/g
 
+function isSource(name) {
+  return EXTENSIONS.has(extname(name)) && !name.endsWith('.min.js')
+}
+
+// Tracked files plus untracked files that .gitignore does not cover.
+// Returns null when this is not a git checkout (a zip download, say).
+function gitFiles() {
+  let listing
+  try {
+    listing = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+      cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+    })
+  } catch {
+    return null
+  }
+  return listing
+    .split('\0')
+    .filter((rel) => rel && isSource(rel) && !rel.split('/').some((part) => SKIP_DIRS.has(part)))
+    .map((rel) => join(ROOT, rel))
+    // A tracked file deleted in the working copy is still listed.
+    .filter((path) => existsSync(path))
+}
+
+// Without git: walk the folder, skipping build output and tmp-* test folders.
 function walk(dir, out) {
   for (const name of readdirSync(dir)) {
-    if (SKIP_DIRS.has(name)) continue
+    if (SKIP_DIRS.has(name) || name.startsWith('tmp-')) continue
     const path = join(dir, name)
     const stat = statSync(path)
     if (stat.isDirectory()) walk(path, out)
-    else if (EXTENSIONS.has(extname(name)) && !name.endsWith('.min.js')) out.push(path)
+    else if (isSource(name)) out.push(path)
   }
   return out
 }
@@ -65,7 +93,7 @@ function isPlatform(name) {
 
 function readsInCode() {
   const found = new Map()
-  for (const file of walk(ROOT, [])) {
+  for (const file of gitFiles() ?? walk(ROOT, [])) {
     if (file === fileURLToPath(import.meta.url)) continue
     // A line marked `env-check: ignore` holds a fake name, e.g. a test fixture string.
     const text = readFileSync(file, 'utf8')

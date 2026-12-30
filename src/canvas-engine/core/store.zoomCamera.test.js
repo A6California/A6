@@ -100,4 +100,27 @@ describe('zoomCamera (trackpad pinch)', () => {
     expect(s().camera.z).toBeLessThan(1.35)
     expect(s().camera.z).toBeLessThan(zoomedIn * 0.5)
   })
+
+  it('applies animateCameraTo immediately when duration <= 0 without scheduling rAF', () => {
+    s().animateCameraTo({ x: 100, y: 100, z: 2 }, 300)
+    expect(queued).toHaveLength(1)
+
+    s().animateCameraTo({ x: -40, y: 25, z: 1.4 }, 0)
+    expect(s().camera).toEqual({ x: -40, y: 25, z: 1.4 })
+    expect(queued).toHaveLength(1)
+
+    // The earlier animation frame was cancelled and must not overwrite the instant camera jump.
+    queued.shift()(performance.now() + 300)
+    expect(s().camera).toEqual({ x: -40, y: 25, z: 1.4 })
+  })
+
+  it('clamps negative first-frame elapsed time in animateCameraTo', () => {
+    const startNow = performance.now()
+    s().animateCameraTo({ x: 100, y: 200, z: 2 }, 300)
+    expect(queued).toHaveLength(1)
+
+    // First rAF timestamp may precede performance.now() captured inside animateCameraTo.
+    queued.shift()(startNow - 16)
+    expect(s().camera).toEqual({ x: 0, y: 0, z: 1 })
+  })
 })

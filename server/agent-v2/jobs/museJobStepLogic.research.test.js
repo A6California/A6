@@ -4,12 +4,17 @@ const searchWeb = vi.fn()
 const synthesizeResearchReportHtml = vi.fn()
 const composeResearchReport = vi.fn()
 const isComposerEnabled = vi.fn(() => true)
+const planResearchQueries = vi.fn()
 
 vi.mock('../fetchers/index.js', () => ({ searchWeb: (...a) => searchWeb(...a) }))
 
 vi.mock('../capabilities/researchComposer.js', () => ({
   composeResearchReport: (...a) => composeResearchReport(...a),
   isComposerEnabled: (...a) => isComposerEnabled(...a),
+}))
+
+vi.mock('../capabilities/researchQueryPlanner.js', () => ({
+  planResearchQueries: (...a) => planResearchQueries(...a),
 }))
 
 vi.mock('../capabilities/research.js', async (importOriginal) => {
@@ -57,10 +62,12 @@ beforeEach(() => {
   synthesizeResearchReportHtml.mockReset()
   composeResearchReport.mockReset()
   isComposerEnabled.mockReset()
+  planResearchQueries.mockReset()
   isComposerEnabled.mockReturnValue(true)
   // Default: composer off, so the pre-existing single-pass tests keep exercising that path.
   composeResearchReport.mockRejectedValue(new Error('composer disabled for this test'))
   searchWeb.mockImplementation(async (q) => okResult(q))
+  planResearchQueries.mockResolvedValue(null)
 })
 
 describe('research job — gather phase', () => {
@@ -469,5 +476,74 @@ describe('research job — sectioned composition', () => {
 
     expect(composeResearchReport).not.toHaveBeenCalled()
     expect(synthesizeResearchReportHtml).toHaveBeenCalled()
+  })
+})
+
+describe('research job — query planning', () => {
+  it('plans targeted queries once on the first research tick when researchPlanState is pending', async () => {
+    const userGrounding = { text: 'Museum board notes on annual tiers.', included: ['focused_canvas'], dropped: [], chars: 35, charBudget: 4000 }
+    const boardSources = [{ title: 'Prior study', url: 'https://arts.example/s', content: 'Notes.' }]
+    const entries = [
+      { query: 'museum membership tier pricing renewal rates', role: 'benchmark' },
+      { query: 'why museum members stop renewing churn survey', role: 'disconfirm' },
+    ]
+    planResearchQueries.mockResolvedValue({
+      queries: entries.map((e) => e.query),
+      entries,
+      assumptions: ['Annual tiers always retain better'],
+      model: 'test/planner',
+    })
+
+    const job = researchJob({
+      phase: 'research',
+      status: 'running',
+      researchPlanState: 'pending',
+      focusAreas: ['renewal churn'],
+      userGrounding,
+      boardSources,
+    })
+    await advanceEmJobOneStep(job, 'sk-plan')
+
+    expect(planResearchQueries).toHaveBeenCalledWith({
+      topic: job.topic,
+      title: job.title,
+      outputStyle: job.outputStyle,
+      focusAreas: ['renewal churn'],
+      userGrounding,
+      boardSources,
+      apiKey: 'sk-plan',
+    })
+    expect(job.researchPlanState).toBe('planned')
+    expect(job.researchQueries).toEqual(entries.map((e) => e.query))
+    expect(job.meta.queryPlan).toEqual({
+      source: 'planner',
+      model: 'test/planner',
+      queries: entries,
+      assumptions: ['Annual tiers always retain better'],
+    })
+    expect(job.logs).toContain('Planned 2 targeted research queries')
+    expect(searchWeb.mock.calls.map((c) => c[0])).toEqual(entries.map((e) => e.query))
+  })
+
+  it('falls back cleanly to initial queries when planner returns null', async () => {
+    planResearchQueries.mockResolvedValue(null)
+    const job = researchJob({ phase: 'research', status: 'running', researchPlanState: 'pending' })
+    const initial = [...job.researchQueries]
+
+    await advanceEmJobOneStep(job, 'sk-plan')
+
+    expect(job.researchPlanState).toBe('fallback')
+    expect(job.researchQueries).toEqual(initial)
+    expect(searchWeb).toHaveBeenCalledTimes(4)
+  })
+
+  it('skips planner when queries were already provided or on legacy jobs', async () => {
+    const provided = researchJob({ phase: 'research', status: 'running', researchPlanState: 'provided' })
+    await advanceEmJobOneStep(provided, 'sk-plan')
+    expect(planResearchQueries).not.toHaveBeenCalled()
+
+    const legacy = researchJob({ phase: 'research', status: 'running' })
+    await advanceEmJobOneStep(legacy, 'sk-plan')
+    expect(planResearchQueries).not.toHaveBeenCalled()
   })
 })

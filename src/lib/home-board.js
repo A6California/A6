@@ -12,8 +12,9 @@ export function displayHomeTitle(title) {
 
 /**
  * Home (`/`) is the Desk, the landing page. The board stored as "Home"
- * (`canvases/home.json`, route `/home`) is where Em places finished work, so
- * the window names it Inbox while it still has its default title.
+ * (`canvases/home.json`, route `/home`) is the old Home board, so the window
+ * names it Inbox while it still has its default title. New vaults have none:
+ * it is listed only once something is on it, and it archives like any board.
  */
 export const INBOX_TITLE = 'Inbox'
 

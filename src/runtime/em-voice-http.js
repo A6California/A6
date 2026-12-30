@@ -1,5 +1,12 @@
+import { randomUUID } from 'node:crypto'
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { buildSceneGraph, createSurfaceStore } from '../../server/agent-v2/index.js'
+import { appDataPaths } from '../lib/paths.js'
 import { loadProfile } from '../storage/profile.js'
+import { readAdminDevConfig } from './admin-dev.js'
+import { readBetaTester } from './beta-tester.js'
 import { readBoardTitle } from './board-title.js'
 import {
   buildRealtimeSessionConfig,
@@ -10,6 +17,7 @@ import {
   resolveRealtimeVoice,
   resolveVoiceAuth,
 } from './byok/openai-realtime.js'
+import { MAX_KEPT_TRACES, sanitizeForTrace } from './em-trace.js'
 import { buildEmVoiceInstructions, buildVoiceTranscriptionPrompt, EM_VOICE_TOOLS, formatLiveLocationBlock } from './em-voice-prompt.js'
 import { generateVoiceCallSummary } from './em-voice-summary.js'
 import { voiceModeEnabled } from './experimental-settings.js'
@@ -211,7 +219,44 @@ function summaryMetaFromBody(body) {
     boardsVisited: Array.isArray(body?.boardsVisited) ? body.boardsVisited : [],
     durationSec: Number(body?.durationSec) || 0,
     estimatedCostUsd: Number(body?.estimatedCostUsd) || 0,
+    model: typeof body?.model === 'string' ? body.model : '',
+    voice: typeof body?.voice === 'string' ? body.voice : '',
+    workEvents: Array.isArray(body?.workEvents) ? body.workEvents : [],
   }
+}
+
+async function resolveLocalVoiceTraceDir(vaultRoot, ctx) {
+  const localEnv = ctx?.env || process.env
+  const override = String(localEnv.A6_TRACE_DIR || '').trim().replace(/^~(?=[/\\]|$)/, homedir())
+  if (override) return override
+  const [beta, adminDev] = await Promise.all([
+    readBetaTester(vaultRoot, ctx).catch(() => ({ enabled: false })),
+    readAdminDevConfig(ctx).catch(() => ({ enabled: false })),
+  ])
+  if (!beta?.enabled && !adminDev?.enabled) return ''
+  return appDataPaths(vaultRoot, localEnv, ctx?.platform).traces
+}
+
+async function pruneOldVoiceTraces(dir, keep = MAX_KEPT_TRACES) {
+  try {
+    const names = (await readdir(dir))
+      .filter((name) => name.startsWith('voice-call-') && name.endsWith('.json'))
+      .sort()
+    await Promise.all(names.slice(0, Math.max(0, names.length - keep)).map((name) => rm(join(dir, name), { force: true })))
+  } catch { /* best effort */ }
+}
+
+async function maybeWriteLocalVoiceTrace(vaultRoot, record, ctx) {
+  const dir = await resolveLocalVoiceTraceDir(vaultRoot, ctx)
+  if (!dir) return null
+  const at = new Date()
+  const stamp = at.toISOString().replace(/[:.]/g, '-')
+  const filePath = join(dir, `voice-call-${stamp}-${randomUUID()}.json`)
+  const payload = sanitizeForTrace({ v: 1, kind: 'voice-call', at: at.toISOString(), ...record })
+  await mkdir(dir, { recursive: true })
+  await writeFile(filePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
+  await pruneOldVoiceTraces(dir)
+  return filePath
 }
 
 async function handleVoiceSummary(req, res, vaultRoot, ctx) {
@@ -249,6 +294,18 @@ async function handleVoiceSummary(req, res, vaultRoot, ctx) {
   if (surfaceId && summary.gist) {
     await saveVoiceGist(vaultRoot, { surfaceId, boardTitle: boardTitle || '', gist: summary.gist }, ctx).catch(() => {})
   }
+  await maybeWriteLocalVoiceTrace(vaultRoot, {
+    surfaceId,
+    boardTitle: boardTitle || '',
+    model: meta.model,
+    voice: meta.voice,
+    durationSec: meta.durationSec,
+    estimatedCostUsd: meta.estimatedCostUsd,
+    boardsVisited: meta.boardsVisited,
+    turns,
+    workEvents: meta.workEvents,
+    summary,
+  }, ctx).catch(() => {})
   sendJson(res, 200, { ok: true, ...summary, boardTitle: boardTitle || '', durationSec: meta.durationSec, estimatedCostUsd: meta.estimatedCostUsd })
   return true
 }

@@ -102,6 +102,19 @@ test.describe('sidebar jump list', () => {
     await expect(page.getByTestId('sidebar-desk')).toBeInViewport()
   })
 
+  test('the list scroll bar hides at rest and shows only while scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await mockList(page, listBody({ count: 60, pins: 15 }))
+    await page.goto('/')
+    await openNav(page)
+    const scroll = page.getByTestId('sidebar-scroll')
+    await expect(scroll).not.toHaveAttribute('data-scrolling')
+    await scroll.hover()
+    await page.mouse.wheel(0, 200)
+    await expect(scroll).toHaveAttribute('data-scrolling', 'true')
+    await expect(scroll).not.toHaveAttribute('data-scrolling', { timeout: 3000 })
+  })
+
   test('⌘K finds a board by a word on it, from a board, with arrows and Enter', async ({ page }) => {
     const index = {
       boards: [

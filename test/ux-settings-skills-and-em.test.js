@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { TooltipProvider } from '@radix-ui/react-tooltip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SettingsPage } from '../src/pages/SettingsPage.jsx'
 import { SkillsSettings } from '../src/pages/SkillsSettings.jsx'
 import { EmSettings } from '../src/pages/EmSettings.jsx'
 import { SettingsModal } from '../src/components/SettingsModal.jsx'
@@ -89,6 +90,23 @@ describe('Cluster 10-Settings regressions', () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = savedReactActEnv
     vi.restoreAllMocks()
   })
+
+  it.each([null, 'This vault is in Dropbox. Wait for sync to finish.'])(
+    'shows a Cloud sync row in General only when health reports a warning (%s)', async (syncFolderWarning) => {
+      globalThis.fetch = vi.fn((url) => jsonResponse(url === '/health' ? { version: '1.0', syncFolderWarning } : {}))
+      const mounted = mount(createElement(SettingsPage, { target: 'general' }))
+      cleanup.push(mounted.unmount)
+      await flushPromises()
+      expect(mounted.host.querySelector('[data-testid="settings-version"]').textContent).toContain('1.0')
+      const row = mounted.host.querySelector('[data-testid="settings-sync-warning"]')
+      if (syncFolderWarning) {
+        expect(row.textContent).toContain('Cloud sync')
+        expect(row.textContent).toContain(syncFolderWarning)
+      } else {
+        expect(row).toBeNull()
+      }
+    },
+  )
 
   it('UX-61: sets aria-pressed and resets statusFilter when the last paused or invalid skill disappears', async () => {
     let skills = [

@@ -145,10 +145,14 @@ function collectBoardNotes(canvasContext, tokens) {
   return items.filter((item) => matchesTokens(tokens, [item.title, item.kind])).slice(0, MAX_RESULTS_PER_BUCKET)
 }
 
+const PUBLIC_SETTINGS_PAGES = SETTINGS_PAGES.filter((p) => p.when !== 'adminDev')
+const PUBLIC_SETTINGS_PAGE_IDS = new Set(PUBLIC_SETTINGS_PAGES.map((p) => p.id))
+const PUBLIC_SETTINGS = SETTINGS.filter((s) => PUBLIC_SETTINGS_PAGE_IDS.has(s.page))
+
 function searchSettingsEntries(tokens) {
   const entries = [
-    ...SETTINGS_PAGES.map((p) => ({ id: p.id, kind: 'page', label: p.label, section: 'Settings page', keywords: [] })),
-    ...SETTINGS.map((s) => ({ id: s.id, kind: 'setting', label: s.label, section: s.section, description: s.description, keywords: s.keywords || [] })),
+    ...PUBLIC_SETTINGS_PAGES.map((p) => ({ id: p.id, kind: 'page', label: p.label, section: 'Settings page', keywords: [] })),
+    ...PUBLIC_SETTINGS.map((s) => ({ id: s.id, kind: 'setting', label: s.label, section: s.section, description: s.description, keywords: s.keywords || [] })),
   ]
   return entries
     .filter((e) => matchesTokens(tokens, [e.id, e.label, e.section, e.description, ...(e.keywords || [])]))
@@ -353,7 +357,7 @@ function navigateToSettingsTarget(args) {
   const raw = String(args.setting || args.query || '').trim().toLowerCase()
   let targetId = ''
   if (raw) {
-    const direct = SETTINGS.find((s) => s.id.toLowerCase() === raw) || SETTINGS_PAGES.find((p) => p.id.toLowerCase() === raw)
+    const direct = PUBLIC_SETTINGS.find((s) => s.id.toLowerCase() === raw) || PUBLIC_SETTINGS_PAGES.find((p) => p.id.toLowerCase() === raw)
     if (direct) targetId = direct.id
     else {
       const hit = searchSettingsEntries(queryTokens(raw))[0]

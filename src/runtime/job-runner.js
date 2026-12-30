@@ -3,6 +3,7 @@ import { parseQueueRef, processNextEmJobTick, releaseBoardActive } from '../../s
 import { createSurfaceStore } from '../../server/agent-v2/memory/surfaceStore.js'
 import { recordSearchResults } from '../vault/research-record.js'
 import { surfaceHref } from '../../shared/surfaceRoute.js'
+import { displayInboxTitle } from '../lib/home-board.js'
 import { appDataPaths } from '../lib/paths.js'
 import { listVaultBoards } from '../storage/store.js'
 import { relabelOps } from './em-labels.js'
@@ -93,6 +94,7 @@ export function publicJob(job, progressOpts) {
     jobType: job.jobType || 'research',
     ...(job.preview ? { preview: true } : {}),
     ...(job.learnedNote ? { learnedNote: job.learnedNote } : {}),
+    ...(job.webSearch ? { webSearch: job.webSearch } : {}),
     surfaceId: job.surfaceId,
     title: job.title,
     topic: job.searchSubject || job.topic || job.title,
@@ -152,13 +154,17 @@ function dailyTitle(surfaceId) {
 
 async function boardTitles(vaultRoot, ctx) {
   const boards = await listVaultBoards(vaultRoot, ctx).catch(() => [])
-  return new Map(boards.map((board) => [board.canvasId, board.title]))
+  return new Map(boards.map((board) => [
+    board.canvasId,
+    board.kind === 'home' ? displayInboxTitle(board.title) : board.title,
+  ]))
 }
 
 function boardTitleFrom(titles, surfaceId) {
-  if (titles.has(surfaceId)) return titles.get(surfaceId)
+  if (surfaceId === 'home') return displayInboxTitle(titles?.get(surfaceId))
+  if (titles?.has(surfaceId)) return titles.get(surfaceId)
   if (String(surfaceId).startsWith('daily-')) return dailyTitle(surfaceId)
-  return surfaceId === 'home' ? 'Home' : String(surfaceId).replace(/^project-/, '')
+  return String(surfaceId).replace(/^project-/, '')
 }
 
 function joinWords(parts) {
@@ -166,7 +172,7 @@ function joinWords(parts) {
   return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
 }
 
-/** "1 result waiting on Home", "3 results waiting on Home and Q4 plan". */
+/** "1 result waiting on Inbox", "3 results waiting on Inbox and Q4 plan". */
 export function describeReminder(jobs, titles) {
   if (!jobs.length) return null
   const boards = [...new Set(jobs.map((job) => job.surfaceId))]

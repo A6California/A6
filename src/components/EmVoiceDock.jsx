@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { formatApproxUsd, formatCallDuration } from '../../shared/voiceCost.js'
+import { useAdminDev } from '../services/adminDev.js'
 import { Tooltip } from './ui/Tooltip.jsx'
 import {
   answerPendingVoiceApproval,
@@ -463,8 +464,21 @@ export function EmVoiceChromeButton({ surfaceId = '', canvasId = '', pathname = 
   )
 }
 
+function VoiceAdminDebugBar({ voice }) {
+  const shortModel = String(voice.model || 'voice').replace(/^gpt-realtime-?/, 'rt-')
+  const turns = voice.sessionTurns?.length || 0
+  const cost = Number.isFinite(voice.sessionCostUsd) ? voice.sessionCostUsd.toFixed(2) : '0.00'
+  const work = voice.boardWork ? ` · work:${voice.boardWork.status || 'active'}` : ''
+  return (
+    <div className="em-voice-debug-bar" data-testid="em-voice-debug-bar">
+      {`DEV · ${shortModel} · ${voice.phase} · ${turns}t · ~$${cost}${work}`}
+    </div>
+  )
+}
+
 function VoiceLiveDockView({ voice, dockClass, onBoard, emOpen, setEmOpen }) {
   const [peekOpen, setPeekOpen] = useState(false)
+  const adminDev = useAdminDev(true)
   const activity = voice.toolActivity || voice.boardWork?.activity || ''
   const showCaptions = voice.captionsOpen && !voice.boardWork?.approval
   const hasHistory = voice.sessionTurns.length > 0
@@ -487,6 +501,7 @@ function VoiceLiveDockView({ voice, dockClass, onBoard, emOpen, setEmOpen }) {
           ? <VoiceSessionPeek turns={voice.sessionTurns} onCollapse={() => setPeekOpen(false)} />
           : <VoiceCaptionCard caption={activeCaptionFor(voice)} canExpand={hasHistory} onExpand={() => setPeekOpen(true)} />
       )}
+      {adminDev.enabled && adminDev.flags?.voiceDebugBar && <VoiceAdminDebugBar voice={voice} />}
       <div className={`em-voice-pill em-voice-pill--${voice.phase}`} data-testid="em-voice-pill">
         <span className="em-voice-pill__status" role="status">
           <span className="em-voice-pill__dot" aria-hidden="true" />
@@ -511,6 +526,8 @@ function VoiceLiveDockView({ voice, dockClass, onBoard, emOpen, setEmOpen }) {
 function selectDockVoice(s) {
   return {
     phase: s.phase,
+    model: s.model,
+    sessionCostUsd: s.sessionCostUsd,
     muted: s.muted,
     idlePaused: s.idlePaused,
     cameraFollow: s.cameraFollow,

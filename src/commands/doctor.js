@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { appDataPaths, vaultPaths } from '../lib/paths.js'
-import { syncFolderWarning } from '../lib/sync-folder.js'
+import { readSyncFolderWarning } from '../lib/sync-folder.js'
 import { collectAssetHashesFromSnapshot, isAssetHash, listAssetFiles, removeAssetFile } from '../vault/assets.js'
 import { migrateDocument } from '../vault/documents.js'
 import { listAssets, listCanvases, withDb } from '../index/db.js'
@@ -80,7 +80,7 @@ export async function doctor(vaultRoot, flags = {}, ctx = {}) {
     ? { enabled: false }
     : { enabled: true, model: modelsReady(modelsDir) ? 'ready' : 'not downloaded', dir: modelsDir }
 
-  const sync = syncFolderWarning(vaultRoot)
+  const sync = await readSyncFolderWarning(vaultRoot, ctx)
   if (sync) report.warnings.push(sync)
 
   const sqlite = appDataPaths(vaultRoot, ctx.env, ctx.platform).sqlite

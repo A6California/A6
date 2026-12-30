@@ -165,6 +165,12 @@ describe('Jev watch view', () => {
     expect(rec.elsewhere).toEqual({ given: true, reason: 'no-jev', boards: 1, items: 3 })
   })
 
+  it('records that yesterday\'s chat came along, even with no other board, so a miss is not read as "never looked"', () => {
+    const rec = buildTurnRecord({ userMessage: 'hi', ok: true, jev: JEV, elsewhere: { given: true, reason: 'no-jev', boards: 0, items: 0, yesterday: 2 } })
+    expect(rec.elsewhere).toEqual({ given: true, reason: 'no-jev', boards: 0, items: 0, yesterday: 2 })
+    expect(formatJevTurn(rec)).toContain('2 lines of yesterday\'s chat   given to Em')
+  })
+
   it('keeps only labels and timings for the nod, never text', () => {
     const rec = buildTurnRecord({ userMessage: 'hi', ok: true, nod: { status: 'shown', source: 'model', readyMs: 1100.4, shownMs: 4000, firstRealTextMs: null, line: 'secret words' } })
     expect(rec.nod).toEqual({ status: 'shown', source: 'model', readyMs: 1100, shownMs: 4000, firstRealTextMs: null })

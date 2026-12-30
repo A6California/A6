@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { canvasFile } from '../lib/paths.js'
+import { redactText } from '../lib/error-report.js'
 import { saveEdition } from '../vault/editions.js'
 import { recordSearchResults } from '../vault/research-record.js'
 import { buildLocalMemoryPrompt } from '../runtime/local-memory.js'
@@ -9,6 +10,7 @@ import { resolveLocalLlmTarget } from '../runtime/openaiCompatible.js'
 import { chatFetchForTarget } from '../runtime/byok/chatgpt-responses.js'
 import { parseJsonReply } from '../../server/agent-v2/memory/extractionParse.js'
 import { searchWeb } from '../../server/agent-v2/fetchers/index.js'
+import { inferIntent } from '../../server/agent-v2/fetchers/searchBrief.js'
 import { buildEditionStampOps, stripHtml } from './specimen.js'
 import { applyLearnedSpecimen, diffDeliveredEdition } from './learn.js'
 
@@ -114,25 +116,95 @@ export function intentNeedsWebSearch(intent) {
   return WEB_INTENT_RE.test(String(intent || ''))
 }
 
-export function buildSearchQuery(edition, todayLabel) {
+// Words that only say how to write the answer. A directive is cut word by word
+// against this list, so the first word that names a subject stays in the query.
+const STYLE_WORD = '(?:a|an|the|and|with|of|not|rather|than|instead|short|brief|concise|detailed|substantive|plain|clean|clear|simple|full|prose|paragraphs?|sentences?|bullet(?:ed)?(?: points?)?|bullets|lists?|table|markdown|language|format|style|tone|(?:source )?links?)'
+const LANGUAGE = '(?:english|norwegian|swedish|danish|german|french|spanish|italian|portuguese|dutch|japanese|chinese|korean)'
+const FORMAT_DIRECTIVE_RE = new RegExp(
+  '[,;.]\\s+(?:and\\s+)?(?:summari[sz]e|format|write|present)(?:\\s+(?:each|it|them))?\\s+(?:in|as)' +
+  // A language counts only right after "in" or "as": "a list of Japanese firms" keeps it.
+  `(?:(?:\\s+(?:plain|simple|clear))?\\s+${LANGUAGE}(?![\\w-])|\\s+${STYLE_WORD}(?![\\w-]))` +
+  `(?:\\s+${STYLE_WORD}(?![\\w-]))*`,
+  'gi',
+)
+
+function searchSubject(edition) {
   const intent = String(edition.intent || '').trim()
-  const base = intent || String(edition.name || '').trim()
+  const topic = intent.replace(FORMAT_DIRECTIVE_RE, '').trim()
+  return topic || intent || String(edition.name || '').trim()
+}
+
+export function buildSearchQuery(edition, todayLabel) {
+  const base = searchSubject(edition)
   const suffix = todayLabel ? ` ${todayLabel}` : ''
   const maxBase = Math.max(40, 320 - suffix.length)
   return `${base.slice(0, maxBase).trim()}${suffix}`.trim()
 }
 
+function editionSearchIntent(intent, now, timeZone) {
+  // An explicit week overrides the longer default for recent research.
+  const recency = /\b(?:last|past) (?:7|seven) days\b/i.test(intent) ? 'week' : ''
+  // A research-only brief would exclude blog posts from a mixed Edition.
+  const kind = /\b(?:blog|articles?)\b/i.test(intent) && /\b(?:papers?|research|arxiv)\b/i.test(intent) ? 'general' : ''
+  return { ...inferIntent(intent, { recency, kind }), now, timeZone }
+}
+
+function searchErrorDetail(error, apiKey) {
+  const message = typeof error === 'string' ? error : error?.message
+  if (!message) return 'No error detail returned.'
+  const text = String(message).replace(/\s+/g, ' ').trim()
+    .replace(/\b(?:tvly-|Bearer )\S+/gi, '<secret>')
+    // Keep "can't … don't" from reading as one quoted string to the redactor.
+    .replace(/(?<=\p{L})'(?=\p{L})/gu, '’')
+  return redactText(apiKey ? text.replaceAll(apiKey, '<secret>') : text, {}, 240)
+}
+
+// A reply with no linked source may be a refusal, so it never counts as sources.
+function sourceFreeReply(results, apiKey) {
+  const excerpt = stripHtml(results?.rawExcerpt)
+  return excerpt ? searchErrorDetail(excerpt, apiKey) : ''
+}
+
+function describeProviderError(results, hasSources, apiKey) {
+  const detail = searchErrorDetail(results.providerError, apiKey)
+  // A second provider may still have supplied usable sources.
+  if (hasSources) return { status: 'partial', message: `Web search returned fallback sources after a provider error: ${detail}` }
+  const reply = sourceFreeReply(results, apiKey)
+  const fallback = reply ? ` The fallback returned no sources and replied: ${reply}` : ''
+  return { status: 'provider_error', message: `Web search provider error: ${detail}${fallback}` }
+}
+
+function describeNoSources(results, apiKey) {
+  if (results?.provider === 'none') return { status: 'unconfigured', message: 'Web search skipped: no search provider configured.' }
+  const reply = sourceFreeReply(results, apiKey)
+  if (reply) return { status: 'no_sources', message: `Web search failed: no sources returned. The search replied: ${reply}` }
+  return { status: 'empty', message: 'Web search ran and returned no results.' }
+}
+
+function describeSearch(results, apiKey) {
+  const hasSources = extractSourceUrls(results).length > 0
+  if (results?.providerError) return describeProviderError(results, hasSources, apiKey)
+  if (hasSources) return { status: 'ok', message: 'Web search returned sources.' }
+  return describeNoSources(results, apiKey)
+}
+
 async function gatherWebResults({ edition, vaultRoot, surfaceId, apiKey, todayLabel, now, timeZone, searchImpl }) {
-  if (!intentNeedsWebSearch(edition.intent) || (!searchImpl && !apiKey)) return null
+  if (!intentNeedsWebSearch(edition.intent)) return { webSearch: null }
   const query = buildSearchQuery(edition, todayLabel)
+  // The shared adapter decides what is configured: Tavily needs no model key.
   const runSearch = searchImpl || searchWeb
-  const webResults = await runSearch(query, {
-    apiKey,
-    maxResults: 5,
-    includeImages: false,
-    extractPoints: false,
-    intent: { now, timeZone },
-  }).catch(() => null)
+  let webResults
+  try {
+    webResults = await runSearch(query, {
+      apiKey,
+      maxResults: 5,
+      includeImages: false,
+      extractPoints: false,
+      intent: editionSearchIntent(edition.intent, now, timeZone),
+    })
+  } catch (error) {
+    return { webSearch: { status: 'exception', message: `Web search failed: ${searchErrorDetail(error, apiKey)}` } }
+  }
   if (webResults?.results?.length) {
     await recordSearchResults(vaultRoot, surfaceId, {
       query,
@@ -141,7 +213,7 @@ async function gatherWebResults({ edition, vaultRoot, surfaceId, apiKey, todayLa
       results: webResults.results,
     }, { now: now.getTime() }).catch(() => {})
   }
-  return webResults
+  return { webResults, webSearch: describeSearch(webResults, apiKey) }
 }
 
 function extractSourceUrls(webResults) {
@@ -168,11 +240,12 @@ async function gatherContext({ edition, vaultRoot, surfaceId, surfaceStore, apiK
     year: 'numeric',
   }).format(now)
 
-  const webResults = await gatherWebResults({ edition, vaultRoot, surfaceId, apiKey, todayLabel, now, timeZone, searchImpl })
+  const { webResults, webSearch } = await gatherWebResults({ edition, vaultRoot, surfaceId, apiKey, todayLabel, now, timeZone, searchImpl })
   return {
     todayLabel,
     memoryText: memoryPrompt?.text || '',
     webResults,
+    webSearch,
     sourceUrls: extractSourceUrls(webResults),
   }
 }
@@ -199,10 +272,11 @@ function slotPromptSpec(slot) {
   }
 }
 
-function formatWebSources(webResults) {
+function formatWebSources({ webResults, webSearch }) {
+  if (!webSearch) return '(web search not requested)'
+  if (webSearch.status !== 'ok' && webSearch.status !== 'partial') return webSearch.message
   const results = Array.isArray(webResults?.results) ? webResults.results : []
   const excerpt = stripHtml(webResults?.rawExcerpt || '').slice(0, 4_000)
-  if (!results.length && !excerpt) return '(no web search run)'
   const list = results
     .slice(0, 6)
     .map((item, i) => {
@@ -210,13 +284,13 @@ function formatWebSources(webResults) {
       return `${i + 1}. ${item.title || 'Source'} (${item.url || ''})${body ? `: ${body}` : ''}`
     })
     .join('\n')
-  if (!excerpt) return list
-  return list ? `${list}\n\nSearch notes:\n${excerpt}` : excerpt
+  const sources = list && excerpt ? `${list}\n\nSearch notes:\n${excerpt}` : list || excerpt
+  return webSearch.status === 'partial' ? `${webSearch.message}\n\n${sources}` : sources
 }
 
 function buildFillPrompt({ edition, rewriteSlots, context }) {
   const slotSpecs = rewriteSlots.map(slotPromptSpec)
-  const webText = formatWebSources(context.webResults)
+  const webText = formatWebSources(context)
 
   return [
     {
@@ -370,7 +444,7 @@ async function fillRewriteSlots({ edition, rewriteSlots, vaultRoot, surfaceId, s
     customLlm: customLlm || ctx.editionLlm,
   })
   const { values, summary } = parseFilledSlots(rawReply, edition, rewriteSlots)
-  return { values, summary, sourceUrls: context.sourceUrls }
+  return { values, summary, sourceUrls: context.sourceUrls, webSearch: context.webSearch }
 }
 
 /** Execute one Edition end-to-end: Learn → Gather → Fill → Stamp. */
@@ -436,6 +510,7 @@ export async function runEdition({
     summary: filled.summary,
     learnedNote: learned.learnedNote,
     sourceUrls: filled.sourceUrls,
+    webSearch: filled.webSearch ?? null,
     editionVersion: nextEdition.version,
     updatedInPlace: stamped.updatedInPlace,
   }

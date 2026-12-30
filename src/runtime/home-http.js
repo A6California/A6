@@ -11,9 +11,8 @@
  * `today` comes from the browser so the strip matches the sidebar calendar.
  */
 import { readFile, stat } from 'node:fs/promises'
-import { ensureHomeBoardTitle, listVaultBoards } from '../storage/store.js'
+import { ensureHomeBoardTitle, listShownBoards } from '../storage/store.js'
 import { canvasFile } from '../lib/paths.js'
-import { DEFAULT_HOME_TITLE } from '../lib/home-board.js'
 import { noteSections, readDreamNote } from '../vault/dream-notes.js'
 import { WELCOME_ID } from '../vault/welcome-board.js'
 import { loadProfile } from '../storage/profile.js'
@@ -307,7 +306,7 @@ export async function editedAt(vaultRoot, row) {
  */
 export async function buildBoardIndex(vaultRoot, { ctx = {} } = {}) {
   await maybeEnsureHomeTitle(vaultRoot, ctx)
-  const rows = (await listVaultBoards(vaultRoot, ctx)).filter((row) => row.kind !== 'daily' && !row.archived)
+  const rows = (await listShownBoards(vaultRoot, ctx)).filter((row) => row.kind !== 'daily' && !row.archived)
   const boards = await mapConcurrent(rows, BOARD_READ_CONCURRENCY, async (row) => {
     const summary = await readBoardSummary(boardFile(vaultRoot, row))
     const { lines = [], words = '' } = summary ? summary.picture : {}
@@ -323,9 +322,6 @@ export async function buildBoardIndex(vaultRoot, { ctx = {} } = {}) {
       words,
     }
   })
-  if (!boards.some((board) => board.kind === 'home')) {
-    boards.push({ surfaceId: 'home', kind: 'home', id: 'home', title: DEFAULT_HOME_TITLE, href: '/home', starred: false, updatedAt: null, lines: [], words: '' })
-  }
   boards.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))
   return { boards }
 }
@@ -371,14 +367,6 @@ async function loadHomeBoards(vaultRoot, rows) {
     const info = await stat(file).catch(() => null)
     return { board: toHomeBoardRecord(row, info), file, info }
   })
-  // The Inbox is always there: Em places finished work on it before it has ever been saved.
-  if (!entries.some(({ board }) => board.kind === 'home')) {
-    entries.push({
-      board: { surfaceId: 'home', kind: 'home', id: 'home', title: DEFAULT_HOME_TITLE, href: '/home', starred: false, archived: false, updatedAt: null, createdAt: null },
-      file: null,
-      info: null,
-    })
-  }
   entries.sort((a, b) => (Number(b.board.updatedAt) || 0) - (Number(a.board.updatedAt) || 0))
 
   const summaries = await mapConcurrent(entries, BOARD_READ_CONCURRENCY, ({ file, info }) => (
@@ -415,7 +403,7 @@ async function loadHomeDays(vaultRoot, day, dailyRows) {
 export async function buildHome(vaultRoot, { today, ctx = {} } = {}) {
   const day = DAY_RE.test(String(today || '')) ? today : new Date().toISOString().slice(0, 10)
   await maybeEnsureHomeTitle(vaultRoot, ctx)
-  const rows = await listVaultBoards(vaultRoot, ctx)
+  const rows = await listShownBoards(vaultRoot, ctx)
   const dailyRows = new Map(rows.filter((row) => row.kind === 'daily').map((row) => [row.id, row]))
 
   const [boards, { days, notes }, keys, profile] = await Promise.all([

@@ -322,7 +322,7 @@ function formatWorkPendingResult(kind) {
     kind,
     note: kind === 'quick_edit'
       ? 'NOT DONE YET — applying this quick edit on the board now. Acknowledge in 1–3 words ("On it.", "Sure.") if you have not spoken yet; never claim it is done.'
-      : 'NOT DONE YET — still running in the background. Nothing has changed on the board yet. Never speak in past tense or claim it is updated until [BOARD WORK DONE] arrives.',
+      : 'NOT DONE YET — running in the background. Use present tense only until [BOARD WORK DONE] arrives.',
   }
 }
 

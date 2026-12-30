@@ -88,7 +88,7 @@ const TASK_ITEM_RE = /<li>\[([ xX])\]\s*((?:(?!<\/li>)[\s\S])*)<\/li>/g
 
 /** Markdown as editor HTML, keeping "- [ ]" task lists and "> " quotes. */
 export function markdownToWrittenHtml(markdown) {
-  return markdownToSafeHtml(markdown)
+  return markdownToSafeHtml(markdown, { taskLists: false })
     .replace(TASK_LIST_RE, (_, items) => `<ul data-type="taskList">${items.replace(TASK_ITEM_RE,
       (_item, mark, text) => `<li data-type="taskItem" data-checked="${mark !== ' '}"><p>${text}</p></li>`)}</ul>`)
     .replace(/<p>&gt;\s?((?:(?!<\/p>)[\s\S])*)<\/p>/g, '<blockquote><p>$1</p></blockquote>')

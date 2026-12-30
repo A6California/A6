@@ -256,13 +256,25 @@ function valueContent(value) {
   return ''
 }
 
+/** Short slots (kicker, subtitle, title, footer) are meant to be sparse. */
+const SPARSE_ROLES = ['kicker', 'subtitle', 'title', 'footer']
+
+/** A fit worth no advice: ideal with nothing to do, or sparse in a slot that is meant to be short. */
+function quietFit(slot, label, actionable) {
+  if (!actionable.length && label === 'ideal') return true
+  return label === 'sparse' && SPARSE_ROLES.includes(slot.role)
+}
+
+function fitRecommendations(fit) {
+  return Array.isArray(fit.recommendations) ? fit.recommendations : [fit.recommendation].filter(Boolean)
+}
+
 function recommendationForSlot(slot, fit) {
   if (!fit) return null
-  const recommendations = Array.isArray(fit.recommendations) ? fit.recommendations : [fit.recommendation].filter(Boolean)
+  const recommendations = fitRecommendations(fit)
   const actionable = recommendations.filter(item => item && item !== 'keep')
   const label = fit.before?.label || fit.label
-  if (!actionable.length && label === 'ideal') return null
-  if (label === 'sparse' && ['kicker', 'subtitle', 'title', 'footer'].includes(slot.role)) return null
+  if (quietFit(slot, label, actionable)) return null
 
   const reason = fit.applied === 'clamp'
     ? 'overflow-clamped'
@@ -369,75 +381,122 @@ function motifRect(anchorRect, motif) {
   return anchorRect
 }
 
+function badgeMotifOp(motif, rect, { frameId, idPrefix, templateId }) {
+  const token = motif.variant === 'dark' ? MOTIFS.darkNumberedBadge : MOTIFS.numberedBadge
+  return createOp('primitive', primitiveConfig({
+    id: `${idPrefix}-motif-${motif.id}`,
+    frameId,
+    rect,
+    geo: 'ellipse',
+    fill: motif.fill || token.fill,
+    stroke: motif.stroke || token.stroke,
+    strokeWidth: motif.strokeWidth || 0,
+    label: motif.text,
+    labelFontSize: motif.labelFontSize || token.labelFontSize,
+  }), templateId, 'motif', motif.id)
+}
+
+function ruleMotifOp(motif, rect, { frameId, idPrefix, templateId }) {
+  const token = motif.variant === 'strong' ? MOTIFS.strongFooterRule : MOTIFS.footerRule
+  return createOp('primitive', primitiveConfig({
+    id: `${idPrefix}-motif-${motif.id}`,
+    frameId,
+    rect,
+    geo: 'rectangle',
+    fill: motif.fill || token.fill,
+    stroke: 'none',
+    strokeWidth: 0,
+  }), templateId, 'motif', motif.id)
+}
+
+/** An overlay panel sits behind its text; with no text there is no panel. */
+function overlayPanelMotifOp(motif, rect, { frameId, idPrefix, templateId, content }) {
+  if (!valueContent(content[motif.contentKey])) return null
+  return createOp('primitive', primitiveConfig({
+    id: `${idPrefix}-motif-${motif.id}`,
+    frameId,
+    rect,
+    geo: 'rectangle',
+    fill: motif.fill || PALETTE.charcoal,
+    stroke: 'none',
+    strokeWidth: 0,
+    borderRadius: motif.borderRadius || 0,
+    opacity: motif.opacity ?? 0.74,
+  }), templateId, 'motif', motif.id)
+}
+
+function overlayTextMotifOp(motif, rect, { frameId, idPrefix, templateId, content }) {
+  const raw = valueContent(content[motif.contentKey])
+  if (!raw) return null
+  return createOp('text', {
+    id: `${idPrefix}-motif-${motif.id}`,
+    parentId: frameId,
+    x: rect.x,
+    y: rect.y,
+    w: rect.w,
+    h: rect.h,
+    content: raw,
+    ...TYPOGRAPHY.overlay,
+  }, templateId, 'motif', motif.id)
+}
+
+const MOTIF_OPS = new Map([
+  ['badge', badgeMotifOp],
+  ['rule', ruleMotifOp],
+  ['overlayPanel', overlayPanelMotifOp],
+  ['overlayText', overlayTextMotifOp],
+])
+
 function buildMotifOps({ template, content, frameId, idPrefix, surfaceRects }) {
   const ops = []
+  const ctx = { frameId, idPrefix, templateId: template.id, content }
   for (const motif of template.motifs || []) {
     if (!contentConditionMet(motif, content)) continue
     const anchorRect = surfaceRects.get(motif.anchor)
     if (!anchorRect) continue
     const rect = motifRect(anchorRect, motif)
-    if (motif.type === 'badge') {
-      const token = motif.variant === 'dark' ? MOTIFS.darkNumberedBadge : MOTIFS.numberedBadge
-      ops.push(createOp('primitive', primitiveConfig({
-        id: `${idPrefix}-motif-${motif.id}`,
-        frameId,
-        rect,
-        geo: 'ellipse',
-        fill: motif.fill || token.fill,
-        stroke: motif.stroke || token.stroke,
-        strokeWidth: motif.strokeWidth || 0,
-        label: motif.text,
-        labelFontSize: motif.labelFontSize || token.labelFontSize,
-      }), template.id, 'motif', motif.id))
-      continue
-    }
-    if (motif.type === 'rule') {
-      const token = motif.variant === 'strong' ? MOTIFS.strongFooterRule : MOTIFS.footerRule
-      ops.push(createOp('primitive', primitiveConfig({
-        id: `${idPrefix}-motif-${motif.id}`,
-        frameId,
-        rect,
-        geo: 'rectangle',
-        fill: motif.fill || token.fill,
-        stroke: 'none',
-        strokeWidth: 0,
-      }), template.id, 'motif', motif.id))
-      continue
-    }
-    if (motif.type === 'overlayPanel') {
-      const raw = valueContent(content[motif.contentKey])
-      if (!raw && motif.optional) continue
-      if (!raw) continue
-      ops.push(createOp('primitive', primitiveConfig({
-        id: `${idPrefix}-motif-${motif.id}`,
-        frameId,
-        rect,
-        geo: 'rectangle',
-        fill: motif.fill || PALETTE.charcoal,
-        stroke: 'none',
-        strokeWidth: 0,
-        borderRadius: motif.borderRadius || 0,
-        opacity: motif.opacity ?? 0.74,
-      }), template.id, 'motif', motif.id))
-      continue
-    }
-    if (motif.type === 'overlayText') {
-      const raw = valueContent(content[motif.contentKey])
-      if (!raw && motif.optional) continue
-      if (!raw) continue
-      ops.push(createOp('text', {
-        id: `${idPrefix}-motif-${motif.id}`,
-        parentId: frameId,
-        x: rect.x,
-        y: rect.y,
-        w: rect.w,
-        h: rect.h,
-        content: raw,
-        ...TYPOGRAPHY.overlay,
-      }, template.id, 'motif', motif.id))
-    }
+    const op = MOTIF_OPS.get(motif.type)?.(motif, rect, ctx)
+    if (op) ops.push(op)
   }
   return ops
+}
+
+/** The page frame: its label is the title asked for, the content's title, the template's, or "Untitled". */
+function frameOp({ frame, frameId, origin, title, content, variantId, templateId }) {
+  return createOp('frame', {
+    id: frameId,
+    x: origin.x,
+    y: origin.y,
+    w: frame.w,
+    h: frame.h,
+    label: title || content.title || frame.label || 'Untitled',
+    background: frame.background || SURFACES.frame.fill,
+    meta: { variantId },
+  }, templateId, 'frame', 'frame')
+}
+
+/**
+ * One slot's op, its fit advice and where it went. Null when it is skipped
+ * (outside the grid) or has no content; a required slot says so in the warnings.
+ */
+function placeSlot(slot, { template, content, origin, frameId, idPrefix, templateId, warnings }) {
+  if (!isWithinGrid(template, slot)) {
+    const { columns, rows } = resolveGridSpec(template)
+    warnings.push(`Slot "${slot.id}" spans outside the ${columns.length}×${rows.length} grid; skipped.`)
+    return null
+  }
+  const rect = slotRect(template, slot, origin)
+  const built = buildSlotConfig({ slot, rect, value: content[slot.contentKey], frameId, warnings })
+  if (!built) {
+    if (!slot.optional) warnings.push(`Required slot "${slot.id}" (${slot.role}) had no content for key "${slot.contentKey}".`)
+    return null
+  }
+  const shapeId = `${idPrefix}-${slot.id}`
+  return {
+    op: createOp(built.type, { id: shapeId, ...built.config }, templateId, slot.role, slot.id),
+    recommendation: recommendationForSlot(slot, built.config.meta?.fit),
+    slot: { id: slot.id, role: slot.role, shapeId, rect },
+  }
 }
 
 /**
@@ -463,19 +522,7 @@ export function compileLayoutTemplate({
   const recommendations = []
   const placedSlots = []
 
-  const frameSurface = SURFACES.frame
-  const ops = [
-    createOp('frame', {
-      id: frameId,
-      x: origin.x,
-      y: origin.y,
-      w: frame.w,
-      h: frame.h,
-      label: title || content.title || frame.label || 'Untitled',
-      background: frame.background || frameSurface.fill,
-      meta: { variantId },
-    }, templateId, 'frame', 'frame'),
-  ]
+  const ops = [frameOp({ frame, frameId, origin, title, content, variantId, templateId })]
 
   const templateAtOrigin = { ...resolvedTemplate, frame: { ...frame, x: origin.x, y: origin.y } }
   const { ops: surfaceOps, surfaceRects } = buildSurfaceOps({
@@ -488,29 +535,13 @@ export function compileLayoutTemplate({
   })
   ops.push(...surfaceOps)
 
+  const placing = { template: resolvedTemplate, content, origin, frameId, idPrefix, templateId, warnings }
   for (const slot of resolvedTemplate.slots) {
-    if (!isWithinGrid(resolvedTemplate, slot)) {
-      const { columns, rows } = resolveGridSpec(resolvedTemplate)
-      warnings.push(`Slot "${slot.id}" spans outside the ${columns.length}×${rows.length} grid; skipped.`)
-      continue
-    }
-
-    const value = content[slot.contentKey]
-    const rect = slotRect(resolvedTemplate, slot, origin)
-    const built = buildSlotConfig({ slot, rect, value, frameId, warnings })
-
-    if (!built) {
-      if (!slot.optional) {
-        warnings.push(`Required slot "${slot.id}" (${slot.role}) had no content for key "${slot.contentKey}".`)
-      }
-      continue
-    }
-
-    const shapeId = `${idPrefix}-${slot.id}`
-    ops.push(createOp(built.type, { id: shapeId, ...built.config }, templateId, slot.role, slot.id))
-    const recommendation = recommendationForSlot(slot, built.config.meta?.fit)
-    if (recommendation) recommendations.push(recommendation)
-    placedSlots.push({ id: slot.id, role: slot.role, shapeId, rect })
+    const placed = placeSlot(slot, placing)
+    if (!placed) continue
+    ops.push(placed.op)
+    if (placed.recommendation) recommendations.push(placed.recommendation)
+    placedSlots.push(placed.slot)
   }
 
   ops.push(...buildMotifOps({ template: resolvedTemplate, content, frameId, idPrefix, surfaceRects }))

@@ -1053,6 +1053,10 @@ export const useCanvasStore = create(
       }
 
       cancelCameraAnim()
+      if (!(duration > 0)) {
+        get().setCamera({ x, y, z })
+        return
+      }
       const start = get().camera
       const startTime = performance.now()
       let worldPx
@@ -1081,7 +1085,7 @@ export const useCanvasStore = create(
         const end = meta.accumulatePending && pendingZoomTarget
           ? pendingZoomTarget
           : meta.end
-        const elapsed = now - meta.startTime
+        const elapsed = Math.max(0, now - meta.startTime)
         const t = Math.min(elapsed / meta.duration, 1)
         const ease = 1 - Math.pow(1 - t, 3) // cubic ease-out
         let nx

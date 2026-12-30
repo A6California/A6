@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CircleUserRound, FlaskConical, Layers, Mic, Newspaper, Search, Shapes } from 'lucide-react'
+import { CircleUserRound, FlaskConical, Keyboard, Layers, Mic, Newspaper, Search, Shapes, Terminal } from 'lucide-react'
 import { EmMark } from '../icons/EmMark.jsx'
 import { resolveSettingsTarget, searchSettings, visiblePages } from '../../settings/registry.js'
 import { SettingsTargetContext } from './SettingsRow.jsx'
@@ -10,9 +10,11 @@ const ICONS = {
   canvas: (props) => <Shapes {...props} />,
   em: ({ size }) => <EmMark size={size} />,
   skills: (props) => <Layers {...props} />,
+  shortcuts: (props) => <Keyboard {...props} />,
   editions: (props) => <Newspaper {...props} />,
   dictation: (props) => <Mic {...props} />,
   experimental: (props) => <FlaskConical {...props} />,
+  adminDev: (props) => <Terminal {...props} />,
 }
 
 const FOCUSABLE_CONTROL = 'input:not([disabled]), select:not([disabled]), button:not([disabled]), textarea:not([disabled]), a[href]'

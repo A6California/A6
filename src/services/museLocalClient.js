@@ -284,7 +284,7 @@ function assignTruthy(target, fields) {
 }
 
 function buildEmTurnPayload(
-  { message, chatHistory, activeSurfaceId, canvasId, meetGreet, profile, threadId, comment, notes, lane, editor, landing, voiceWork },
+  { message, chatHistory, activeSurfaceId, canvasId, meetGreet, profile, threadId, comment, notes, lane, editor, landing, voiceWork, voiceWorkKind, voiceContext },
   liveKey,
 ) {
   const payload = {
@@ -297,8 +297,8 @@ function buildEmTurnPayload(
     profile,
     canvasContext: collectCanvasContext(editor),
   }
-  // Optional fields: comment pin thread (shared/commentPins.js), Notes pane (notesPane.js), landing turn (landing-turn.js), voiceWork.
-  return assignTruthy(payload, { boardLiveKey: liveKey, lane, threadId, comment, notes, landing, voiceWork })
+  // Optional fields: comment pin thread (shared/commentPins.js), Notes pane (notesPane.js), landing turn (landing-turn.js), voiceWork/voiceWorkKind/voiceContext.
+  return assignTruthy(payload, { boardLiveKey: liveKey, lane, threadId, comment, notes, landing, voiceWork, voiceWorkKind, voiceContext })
 }
 
 async function openEmTurnStream(payload, signal) {
@@ -338,6 +338,8 @@ async function streamEmTurn({
   lane = null,
   landing,
   voiceWork = false,
+  voiceWorkKind = '',
+  voiceContext = null,
   editor = editorFromWindow(),
   onEvent,
   signal,
@@ -346,7 +348,7 @@ async function streamEmTurn({
   const isChatLane = lane === 'chat'
   const liveKey = isChatLane ? null : boardLiveKey()
   const payload = buildEmTurnPayload(
-    { message, chatHistory, activeSurfaceId, canvasId, meetGreet, profile, threadId, comment, notes, lane, editor, landing, voiceWork },
+    { message, chatHistory, activeSurfaceId, canvasId, meetGreet, profile, threadId, comment, notes, lane, editor, landing, voiceWork, voiceWorkKind, voiceContext },
     liveKey,
   )
   const reader = await openEmTurnStream(payload, signal)

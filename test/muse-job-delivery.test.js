@@ -40,7 +40,8 @@ describe('placing a background result', () => {
     const here = { jobId: 'j', surfaceId: 'home', topic: 'solar sails', state: 'ready' }
     expect(arrivalLine(here, 'home')).toEqual({ text: 'Your research on solar sails is ready.', action: null })
     expect(arrivalLine({ ...here, state: 'placed' }, 'home')).toEqual({ text: 'Your research on solar sails is on the board.', action: 'show' })
-    expect(arrivalLine({ ...here, boardTitle: 'Home' }, 'project-q4')).toEqual({ text: 'Your research on solar sails is ready on Home.', action: 'open' })
+    expect(arrivalLine({ ...here, boardTitle: 'Home' }, 'project-q4')).toEqual({ text: 'Your research on solar sails is ready on Inbox.', action: 'open' })
+    expect(arrivalLine({ ...here, boardTitle: 'Studio' }, 'project-q4')).toEqual({ text: 'Your research on solar sails is ready on Studio.', action: 'open' })
     expect(arrivalLine({ ...here, state: 'failed' }, 'home').text).toBe("Research on solar sails couldn't finish.")
     expect(arrivalLine({ ...here, title: 'Origin of the Oxford Comma' }, 'home').text).toBe('Your research on “Origin of the Oxford Comma” is ready.')
     expect(arrivalLine({ ...here, jobType: 'capture', title: 'References' }, 'home')).toEqual({ text: 'Page captures are ready.', action: null })
@@ -115,7 +116,7 @@ describe('placing a background result', () => {
   it('uses a browser notification only when already allowed and not looking at the board', () => {
     const event = { type: 'job_ready', jobId: 'j', title: 'Solar Sails', boardTitle: 'Home', href: '/home' }
     const base = { desktop: false, permission: 'granted', hidden: false, onBoard: false }
-    expect(browserNotificationFor(event, base)).toMatchObject({ title: 'Research ready', route: '/home' })
+    expect(browserNotificationFor(event, base)).toMatchObject({ title: 'Research ready', body: '“Solar Sails” is ready on Inbox.', route: '/home' })
     expect(browserNotificationFor(event, { ...base, permission: 'default' })).toBeNull()
     expect(browserNotificationFor(event, { ...base, desktop: true })).toBeNull()
     expect(browserNotificationFor(event, { ...base, onBoard: true })).toBeNull()

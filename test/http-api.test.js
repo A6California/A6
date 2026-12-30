@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { rm, symlink } from 'node:fs/promises'
 import { initVault } from '../src/commands/init.js'
 import { handleApi } from '../src/runtime/http.js'
 import { startServer } from '../src/runtime/serve.js'
@@ -21,6 +22,28 @@ describe('local canvas HTTP API', () => {
   const clean = []
   afterEach(async () => {
     await Promise.all(clean.splice(0).map((fn) => fn()))
+  })
+
+  it('warns about synced vaults on both health routes, including a Documents link into iCloud', async () => {
+    const t = await tempCtx()
+    clean.push(() => rm(t.root, { recursive: true, force: true }))
+    const cloud = join(t.root, 'Library', 'Mobile Documents', 'com~apple~CloudDocs', 'Documents')
+    await initVault(join(cloud, 'A6'), t.ctx)
+    await symlink(cloud, join(t.root, 'Documents'), 'junction')
+    for (const [vault, provider] of [
+      [join(t.root, 'Dropbox', 'A6'), 'Dropbox'],
+      [join(t.root, 'Documents', 'A6'), 'iCloud Drive'],
+    ]) {
+      await initVault(vault, t.ctx)
+      for (const url of ['/health', '/api/health']) {
+        const res = { writeHead(status) { this.status = status }, end(body) { this.json = JSON.parse(body) } }
+        await handleApi({ method: 'GET', url, headers: {} }, res, vault, t.ctx)
+        expect(res.status).toBe(200)
+        expect(res.json.syncFolderWarning).toContain(provider)
+        expect(res.json.syncFolderWarning).toContain('conflicting copies')
+        expect(res.json.syncFolderWarning).toContain('Wait for sync to finish')
+      }
+    }
   })
 
   it('saves and loads a vault canvas, then 409s on a stale rev', async () => {
@@ -163,7 +186,7 @@ describe('local canvas HTTP API', () => {
 
     await jsonReq(port, 'POST', '/api/canvas/save', {
       canvasId: 'home',
-      snapshot: sampleDocument({ title: 'Home' }),
+      snapshot: sampleDocument({ title: 'Home', shapes: { n1: { id: 'n1', type: 'note', x: 0, y: 0, props: { content: 'Pricing scan' } } } }),
     })
     const created = await jsonReq(port, 'POST', '/api/canvas/create', { title: 'Ideas' })
     expect(created.status).toBe(200)
@@ -174,6 +197,7 @@ describe('local canvas HTTP API', () => {
 
     const listed = await jsonReq(port, 'GET', '/api/canvas/list')
     expect(listed.status).toBe(200)
+    // The Inbox is listed once something is on it (home-desk.test.js: an empty one is not).
     expect(listed.json.canvases.some((row) => row.canvasId === 'home')).toBe(true)
     expect(listed.json.boards.some((row) => row.kind === 'project' && row.title === 'Ideas')).toBe(true)
     // Recent in the sidebar sorts by the board file's own edit time.
@@ -323,6 +347,7 @@ describe('local canvas HTTP API', () => {
       expect(res.status).toBe(200)
       expect(res.json.ok).toBe(true)
       expect(res.json.vault).toBe(t.vault)
+      expect(res.json.syncFolderWarning).toBeNull()
       expect(typeof res.json.version).toBe('string')
     }
 
@@ -396,8 +421,16 @@ describe('local canvas HTTP API', () => {
 
     const dailyRename = await jsonReq(port, 'POST', '/api/canvas/rename', { canvasId: 'daily-2026-10-10', title: 'X' })
     expect(dailyRename.status).toBe(400)
-    const homePatch = await jsonReq(port, 'POST', '/api/canvas/patch', { canvasId: 'home', starred: true })
-    expect(homePatch.status).toBe(400)
+    // The Inbox archives like any board, but only when it is named.
+    const homePatch = await jsonReq(port, 'POST', '/api/canvas/patch', { canvasId: 'home', archived: true })
+    expect(homePatch.status).toBe(200)
+    expect(homePatch.json).toMatchObject({ kind: 'home', archived: true, href: '/home' })
+    const homeListed = await jsonReq(port, 'GET', '/api/canvas/list')
+    expect(homeListed.json.boards.find((row) => row.kind === 'home')).toMatchObject({ archived: true })
+    const unnamedPatch = await jsonReq(port, 'POST', '/api/canvas/patch', { archived: true })
+    expect(unnamedPatch.status).toBe(400)
+    const dailyPatch = await jsonReq(port, 'POST', '/api/canvas/patch', { canvasId: 'daily-2026-10-10', starred: true })
+    expect(dailyPatch.status).toBe(400)
     const missingPatch = await jsonReq(port, 'POST', '/api/canvas/patch', { canvasId: 'project-does-not-exist', starred: true })
     expect(missingPatch.status).toBe(404)
 

@@ -240,12 +240,14 @@ export function compactGlance(glance) {
 
 /** The elsewhere note: whether Em got it, why, and how much. Never the board text. */
 export function compactElsewhere(note) {
-  if (!note || typeof note !== 'object' || !Number(note.boards)) return null
+  if (!note || typeof note !== 'object' || !(Number(note.boards) || Number(note.yesterday))) return null
   return {
     given: Boolean(note.given),
     reason: String(note.reason || ''),
     boards: Number(note.boards) || 0,
     items: Number(note.items) || 0,
+    // How many lines of yesterday's daily chat came along; left out when none did.
+    ...(Number(note.yesterday) ? { yesterday: Number(note.yesterday) } : {}),
   }
 }
 

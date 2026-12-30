@@ -7,8 +7,8 @@
  * author-supplied HTML can ever survive into the output.
  *
  * Supported subset: **bold** / __bold__, *italic* / _italic_, ~~strike~~,
- * `# ## ### ####` headings, `- * +` and `1.` lists, [text](url) links
- * (http/https/mailto only), `inline code`, fenced code blocks (```),
+ * `# ## ### ####` headings, `- * +` and `1.` lists, `- [ ]` / `- [x]` to-do
+ * lists, [text](url) links (http/https/mailto only), `inline code`, fenced code blocks (```),
  * horizontal rules (`---` / `***` / `___`), pipe tables (`| a | b |` over a
  * `|---|---|` rule), paragraphs (blank-line separated) and single-line breaks.
  */
@@ -36,6 +36,9 @@ export function normalizeRawText(value) {
 const FENCE_OPEN_RE = /^\s*```[^`]*$/
 const FENCE_CLOSE_RE = /^\s*```\s*$/
 const HR_RE = /^(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})$/
+const BULLET_RE = /^[-*+]\s+/
+// A box needs a space or the line end after it: "- [x](url)" is a link.
+const TASK_RE = /^[-*+]\s+\[([ xX])\](?:\s+|$)/
 
 const MARKDOWN_PATTERNS = [
   /\*\*[^*\n]+\*\*/,                                    // **bold**
@@ -159,12 +162,50 @@ function readList(lines, start, itemRe, tag) {
   return { html: `<${tag}>${items.join('')}</${tag}>`, next }
 }
 
+/** An item's words as block HTML: already paragraphs, or one paragraph. */
+export const asParagraphs = (inner) => (/^\s*<p\b/i.test(inner) ? inner : `<p>${inner}</p>`)
+
+/** One to-do item as the editor writes it, so the face and the editor agree. */
+function taskItemHtml(checked, inner) {
+  const box = checked ? '<input type="checkbox" checked="checked">' : '<input type="checkbox">'
+  return `<li data-type="taskItem" data-checked="${checked}" class="task-item"><label>${box}<span></span></label><div>${asParagraphs(inner)}</div></li>`
+}
+
+/** To-do items ({ checked, inner }) as the editor's task list. */
+export function taskListHtml(items) {
+  return `<ul data-type="taskList" class="task-list">${items.map((item) => taskItemHtml(item.checked, item.inner)).join('')}</ul>`
+}
+
+function readTaskItem(line) {
+  const [box, mark] = TASK_RE.exec(line)
+  return { checked: mark !== ' ', inner: applyInline(line.slice(box.length)) }
+}
+
+/**
+ * The bullet run at lines[start], and the index after it. To-dos and plain
+ * bullets are two different lists, so a run ends where the kind changes.
+ */
+function readBulletList(lines, start, taskLists) {
+  const isTask = (line) => taskLists && TASK_RE.test(line)
+  const tasks = isTask(lines[start].trim())
+  const run = []
+  let next = start
+  while (next < lines.length && BULLET_RE.test(lines[next].trim()) && isTask(lines[next].trim()) === tasks) {
+    run.push(lines[next].trim())
+    next += 1
+  }
+  if (tasks) return { html: taskListHtml(run.map(readTaskItem)), next }
+  return { html: readList(run, 0, BULLET_RE, 'ul').html, next }
+}
+
 /**
  * Convert a Markdown string to a safe HTML string suitable for `htmlContent`.
  * @param {string} raw
+ * @param {{ taskLists?: boolean }} [options] false leaves "[ ]" as typed, for
+ *   stickies (marks only) and callers with their own to-do rule.
  * @returns {string}
  */
-export function markdownToSafeHtml(raw) {
+export function markdownToSafeHtml(raw, { taskLists = true } = {}) {
   const lines = escapeHtml(normalizeRawText(raw)).split('\n')
   const blocks = []
   let paragraph = []
@@ -221,9 +262,9 @@ export function markdownToSafeHtml(raw) {
       continue
     }
 
-    if (/^[-*+]\s+/.test(trimmed)) {
+    if (BULLET_RE.test(trimmed)) {
       flushParagraph()
-      const list = readList(lines, i, /^[-*+]\s+/, 'ul')
+      const list = readBulletList(lines, i, taskLists)
       blocks.push(list.html)
       i = list.next
       continue

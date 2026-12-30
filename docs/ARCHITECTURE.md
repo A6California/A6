@@ -169,6 +169,22 @@ Conversation stays in vault `threads/`. Each row carries `at` (when it was sent,
 
 Writes: a scratch `.tmp` file → fsync → rename → then SQLite upsert. The file being replaced is kept as `*.json.bak`: one earlier save, a backup and not undo. `git init` in the vault is a fine backup.
 
+## Board viewer
+
+`src/viewer/` is a read-only view of one board for a page that is not the app (a hosted page showing a backed-up board). It is built from this repo's canvas engine, so what it draws cannot drift from the app. `npm run build:viewer` (`vite.viewer.config.js`) writes `dist-viewer/`: `a6-viewer.js` (one ES module with its own React), `a6-viewer.css` and `fonts/` (the Inter files the CSS names, by relative address). A host pins a version of that folder.
+
+```js
+import { mountViewer } from './a6-viewer.js'            // and <link rel="stylesheet" href="./a6-viewer.css">
+const viewer = mountViewer(element, { document, resolveAssetSrc })
+viewer.unmount()
+```
+
+`document` is a canvas document as the vault stores it (above). `resolveAssetSrc(src, shape)` maps an image address to one a browser can load; a vault address (`a6-asset://…`) the host does not map is dropped, never asked of the host's origin. The element needs a size; the viewer fills it.
+
+How it stays read-only: it mounts the engine's drawing layers only (dot grid, mind-map edges, `ShapeLayer`, `ArrowLayer`) and never `CanvasRoot`, so the gestures, keys, clipboard, menus, toolbars, selection, comments, saving and loading are not there. `src/viewer/readOnlyGuard.js` stops every pointer, key, paste and drop event on the canvas before a card hears it, and does the viewer's own pan and zoom. The store's `readonly` switch is set too. It makes no request of its own and writes no browser storage; the bundle swaps the Mermaid renderer for a stub, so a diagram shows the drawing it was saved with. The canvas store is one per bundle, so one viewer shows at a time. Proof: `test/viewer-read-only.test.js`, and `node scripts/viewer-shot.mjs` against the built bundle.
+
+Not in the viewer yet: comment pins, the board's own background pattern and camera (both live in app-data, not the document; each page opens fitted to the window), scrolling inside a long document card, and opening a portal card.
+
 ## Em
 
 Em is a flat v2 agent loop (`server/agent-v2`, `POST /api/muse/v2`) with one prompt file, tools, and skills. It talks and acts on the board. Code, routes, settings ids and file names still say `muse`; prose and the UI say Em. There is no Thought Partner / Canvas Agent split.

@@ -6,6 +6,7 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { vaultPaths } from '../lib/paths.js'
+import { withoutSyncConflicts } from '../lib/sync-folder.js'
 
 const TEXT_FIELDS = ['content', 'htmlContent', 'text', 'label', 'title', 'caption', 'description', 'fileName']
 
@@ -17,9 +18,10 @@ export async function boardFiles(vaultRoot) {
     try { entries = await readdir(dir, { withFileTypes: true }) } catch (error) {
       if (error.code !== 'ENOENT') throw error
     }
-    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-      files.push({ kind, id: entry.name.slice(0, -5), file: join(dir, entry.name) })
+    const names = withoutSyncConflicts(entries.filter((entry) => entry.isFile()).map((entry) => entry.name))
+    for (const name of names.sort((a, b) => a.localeCompare(b))) {
+      if (!name.endsWith('.json')) continue
+      files.push({ kind, id: name.slice(0, -5), file: join(dir, name) })
     }
   }
   return files

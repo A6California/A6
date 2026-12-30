@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { buildResearchQueries, deriveSearchSubject, MAX_SEARCH_QUERY_CHARS } from './museJobStore.js'
+import {
+  buildResearchQueries,
+  deriveSearchSubject,
+  resolveInitialResearchQueries,
+  MAX_SEARCH_QUERY_CHARS,
+} from './museJobStore.js'
 import { clampTavilyQuery, TAVILY_MAX_QUERY_CHARS } from '../fetchers/tavily.js'
 
 // The exact brief that shipped an empty report: the agent passed its whole spec as `topic`,
@@ -98,5 +103,37 @@ describe('clampTavilyQuery', () => {
 
   it('collapses whitespace', () => {
     expect(clampTavilyQuery('  a   b  ')).toBe('a b')
+  })
+})
+
+describe('resolveInitialResearchQueries', () => {
+  it('uses cleaned explicit queries directly and marks researchPlanState provided', () => {
+    const out = resolveInitialResearchQueries({
+      topic: 'museum membership pricing',
+      queries: [
+        '  museum membership tier pricing retention renewal rates  ',
+        'Museum Membership Tier Pricing Retention Renewal Rates',
+        'https://example.com/skip',
+        '   ',
+        'why museum members stop renewing churn survey evidence',
+      ],
+    })
+
+    expect(out.researchPlanState).toBe('provided')
+    expect(out.researchQueries).toEqual([
+      'museum membership tier pricing retention renewal rates',
+      'why museum members stop renewing churn survey evidence',
+    ])
+    expect(out.researchQueries.join(' ')).not.toContain('overview key facts and trends')
+  })
+
+  it('falls back to buildResearchQueries with researchPlanState pending when queries are absent or empty', () => {
+    const absent = resolveInitialResearchQueries({ topic: 'edge computing 2026' })
+    expect(absent.researchPlanState).toBe('pending')
+    expect(absent.researchQueries).toEqual(buildResearchQueries('edge computing 2026', {}))
+
+    const unusable = resolveInitialResearchQueries({ topic: 'edge computing 2026', queries: ['  ', 'https://x.example'] })
+    expect(unusable.researchPlanState).toBe('pending')
+    expect(unusable.researchQueries).toEqual(buildResearchQueries('edge computing 2026', {}))
   })
 })

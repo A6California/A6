@@ -40,3 +40,13 @@ describe('docked chat keeps what the person typed', () => {
     expect(markup).toContain('two')
   })
 })
+
+describe('a message that quotes Em', () => {
+  it('shows the quote as a quiet line above what the person wrote', () => {
+    const out = html('user', '> ideation as an extended process\n\nPut this on the board.')
+    expect(out).toContain('class="chat-message-quote"')
+    expect(out).toContain('ideation as an extended process</span>')
+    expect(out).toContain('Put this on the board.')
+    expect(out).not.toContain('&gt;')
+  })
+})

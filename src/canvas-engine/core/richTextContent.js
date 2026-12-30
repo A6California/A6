@@ -141,7 +141,7 @@ function plainOrMarkdownContentProps(config, raw, rich) {
   const normalized = normalizeRawText(raw)
   const candidate = rich ? markdownWithRealLists(normalized) : normalized
   if (hasMarkdown(candidate)) {
-    const rendered = rich ? markdownToRichHtml(normalized) : markdownToSafeHtml(normalized)
+    const rendered = rich ? markdownToRichHtml(normalized) : markdownToSafeHtml(normalized, { taskLists: false })
     const htmlContent = normalizeRichHtml(rendered)
     return {
       content: stripHtmlToPlain(htmlContent),

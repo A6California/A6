@@ -11,6 +11,7 @@ vi.mock('../capabilities/research.js', async (importOriginal) => ({
 }))
 
 import { executeSkillTool } from './index.js'
+import { createEditLedger } from '../memory/editsLanded.js'
 import { boardCreated, boardRefused, boardSilent, oneStepBridge } from '../../../test/support/oneStepBridge.js'
 
 describe('same-turn local canvas report', () => {
@@ -42,11 +43,22 @@ describe('same-turn local canvas report', () => {
   it('places a sourced report and returns a confirmed document id', async () => {
     const bridge = oneStepBridge(boardCreated('doc-1'))
     const result = await call(bridge)
-    expect(result).toMatchObject({ documentId: 'doc-1', mode: 'report', sourceUrlCount: 1 })
+    expect(result).toMatchObject({ documentId: 'doc-1', confirmed: true, mode: 'report', sourceUrlCount: 1 })
     expect(bridge.sent()).toMatchObject({
       actionType: 'create',
       params: { type: 'document', config: { title: 'A report', meta: { a6Kind: 'research-report' } } },
     })
+  })
+
+  it('settles a confirmed research document as landed in the edit ledger', async () => {
+    const edits = createEditLedger({ index: { shapes: {} } })
+    await edits.track(
+      { id: 'c1', name: 'search_and_create_document', arguments: { title: 'A report', query: 'A research topic' } },
+      () => call(oneStepBridge(boardCreated('doc-1'))),
+    )
+    const ledger = edits.finish()
+    expect(ledger.entries).toHaveLength(1)
+    expect(ledger.entries[0]).toMatchObject({ confirmed: true, ids: ['doc-1'] })
   })
 
   it('hands back the exact source pages, so Em can list or link them without guessing', async () => {

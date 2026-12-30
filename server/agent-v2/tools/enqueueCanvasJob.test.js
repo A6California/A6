@@ -141,3 +141,14 @@ describe('enqueue_research_report_job — earlier board sources', () => {
     expect(createEmJob).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ boardSources: [] }))
   })
 })
+
+describe('enqueue_research_report_job — planned queries', () => {
+  it('forwards explicit queries to createEmJob, capped at 6', async () => {
+    const queries = Array.from({ length: 8 }, (_, i) => `targeted domain query angle ${i}`)
+    await handler({ topic: 'automation bias in design review', queries }, ctx())
+    expect(createEmJob).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ queries: queries.slice(0, 6) }),
+    )
+  })
+})

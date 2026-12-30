@@ -7,7 +7,7 @@ After `npx a6 serve --vault ~/Documents/A6`, the browser opens the Desk at [http
 | Link | What it is |
 | --- | --- |
 | **Home** (`/`) | The Desk: pick up recent work, see results waiting, find any board |
-| **Inbox** (`/home`) | The board where Em places finished research (`canvases/home.json`). The file title stays Home; the window shows Inbox while the title is still that default |
+| **Inbox** (`/home`) | The old Home board (`canvases/home.json`). New vaults have none: it shows in the Desk, sidebar and ⌘K only once something is on it, and it pins and archives like any board. The file title stays Home; the window shows Inbox while the title is still that default |
 | **Today** | Daily board for the current date (`canvases/daily/YYYY-MM-DD.json`) |
 | **Project** | A named project board (`canvases/projects/{slug}.json`) |
 

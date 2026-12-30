@@ -663,12 +663,14 @@ function applyFinishedEditionToJob(job, result) {
   job.summary = result.summary
   job.learnedNote = result.learnedNote || null
   job.sourceUrls = result.sourceUrls || []
+  job.webSearch = result.webSearch
   job.status = 'done'
   job.phase = 'done'
   const count = job.canvasQueue.length
   job.logs = [
     ...(job.logs || []),
     ...(result.learnedNote ? [result.learnedNote] : []),
+    ...(result.webSearch ? [result.webSearch.message] : []),
     `Ready (${count} item${count === 1 ? '' : 's'})`,
   ]
 }

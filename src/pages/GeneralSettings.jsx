@@ -28,7 +28,7 @@ function initials(name) {
 }
 
 /** Settings → General: your name and face, stored in this vault. */
-export function GeneralSettings() {
+export function GeneralSettings({ ctx }) {
   const shell = useShell()
   const [name, setName] = useState('')
   const [avatarUrl, setAvatarUrl] = useState(null)
@@ -76,6 +76,11 @@ export function GeneralSettings() {
       <SettingsPageHeader title="General">
         How you appear on your boards and to Em. Stored in this vault.
       </SettingsPageHeader>
+      {ctx?.syncFolderWarning && (
+        <SettingsSection testId="settings-sync-warning">
+          <SettingsRow label="Cloud sync" description={ctx.syncFolderWarning} />
+        </SettingsSection>
+      )}
       <SettingsSection title="You" testId="settings-you">
         <SettingsRow id="general.photo">
           {avatarUrl

@@ -85,8 +85,9 @@ function editsLine(landed) {
 
 /** Other boards touched recently, and whether Jev let Em see them. */
 function elsewhereLine(note) {
-  if (!note || !n(note.boards)) return null
-  const what = `${plural(note.boards, 'other board')}, ${plural(note.items, 'item')}`
+  if (!note || !(n(note.boards) || n(note.yesterday))) return null
+  const yesterday = n(note.yesterday) ? `, ${plural(note.yesterday, 'line')} of yesterday's chat` : ''
+  const what = `${plural(n(note.boards), 'other board')}, ${plural(n(note.items), 'item')}${yesterday}`
   const why = note.reason === 'jev-doing' ? 'held: Jev read a board change' : note.reason === 'no-jev' ? 'Jev not back' : 'Jev read an open turn'
   return line('Others', `${what}   ${note.given ? 'given to Em' : 'not given'} (${why})`)
 }

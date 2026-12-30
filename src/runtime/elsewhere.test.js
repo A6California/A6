@@ -56,8 +56,34 @@ describe('yesterday chat peek', () => {
     ]
     await writeFile(join(threads, 'daily-2026-10-02.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n'))
     const { text, counts } = await describeElsewhere({ vaultRoot, surfaceId: 'home', message: 'slept on the grumpiness from yesterday', now: NOW })
-    expect(text).toContain('Yesterday\'s daily board chat, what they said last: "Morning plan" · "Honestly grumpy. John rewrote the milestones slide." · "Will sleep on it."')
+    expect(text).toContain([
+      '  • Yesterday (2026-10-02), what they told you in the daily board chat:',
+      '    "Morning plan"',
+      '    "Honestly grumpy. John rewrote the milestones slide."',
+      '    "Will sleep on it."',
+    ].join('\n'))
     expect(text).not.toContain('Sure.')
+    expect(counts.yesterday).toBe(3)
+  })
+
+  it('keeps the whole thought: the reason at the end of a longer message is not cut off', async () => {
+    const vaultRoot = await fixture()
+    const threads = vaultPaths(vaultRoot).threads
+    await mkdir(threads, { recursive: true })
+    const content = 'Honestly grumpy today. The deck review with John went sideways: he rewrote the milestones slide without asking, and the TPMs still do not know what we are aiming for.'
+    await writeFile(join(threads, 'daily-2026-10-02.jsonl'), JSON.stringify({ role: 'user', content }))
+    const { text } = await describeElsewhere({ vaultRoot, surfaceId: 'home', message: 'slept on it', now: NOW })
+    expect(text).toContain(`"${content}"`)
+  })
+
+  it('gives Em\'s own words, named as hers, when yesterday was voice work only', async () => {
+    const vaultRoot = await fixture()
+    const threads = vaultPaths(vaultRoot).threads
+    await mkdir(threads, { recursive: true })
+    await writeFile(join(threads, 'daily-2026-10-02.jsonl'), JSON.stringify({ role: 'assistant', content: 'I added five notes on pricing.', fromVoice: true, workLabel: 'From voice · Board edit' }))
+    const { text, counts } = await describeElsewhere({ vaultRoot, surfaceId: 'home', message: 'where were we yesterday?', now: NOW })
+    expect(text).toContain('Yesterday (2026-10-02), what you told them in the daily board chat:\n    "I added five notes on pricing."')
+    expect(text).not.toContain('what they told you')
     expect(counts.yesterday).toBe(1)
   })
 
@@ -93,6 +119,11 @@ describe('elsewhere note', () => {
     expect(text).not.toContain('Stale')
     expect(text).not.toContain('a6-asset://')
     expect(counts).toEqual({ boards: 2, items: 5 })
+
+    // When on another board, the stored Home board is named Inbox.
+    const fromKitchen = await describeElsewhere({ vaultRoot, surfaceId: 'project-kitchen', now: NOW })
+    expect(fromKitchen.text).toContain('• Inbox, edited 1h ago: "Home note"')
+    expect(fromKitchen.text).not.toContain('• Home, edited')
   })
 
   it('is empty when nothing else moved', async () => {

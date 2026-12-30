@@ -12,6 +12,7 @@ import {
   resolveOpenRouterEmModel,
 } from '../capabilities/research.js'
 import { composeResearchReport, isComposerEnabled } from '../capabilities/researchComposer.js'
+import { planResearchQueries } from '../capabilities/researchQueryPlanner.js'
 import { searchWeb } from '../fetchers/index.js'
 import { generateAndUploadImage, composeAndUploadImage, ASPECT_RATIO_MAP } from '../capabilities/imageGen.js'
 import { createSurfaceStore } from '../memory/surfaceStore.js'
@@ -422,7 +423,37 @@ function findingFrom(q, outcome) {
   }
 }
 
+async function maybePlanResearchQueries(job, apiKey) {
+  if (job.researchIdx !== 0 || job.researchPlanState !== 'pending' || !apiKey) return
+  const planned = await planResearchQueries({
+    topic: job.topic,
+    title: job.title,
+    outputStyle: job.outputStyle,
+    focusAreas: job.focusAreas,
+    userGrounding: job.userGrounding || null,
+    boardSources: job.boardSources || [],
+    apiKey,
+  })
+  if (planned?.queries?.length >= 2) {
+    job.researchQueries = planned.queries
+    job.researchPlanState = 'planned'
+    job.meta = {
+      ...(job.meta || {}),
+      queryPlan: {
+        source: 'planner',
+        model: planned.model,
+        queries: planned.entries,
+        assumptions: planned.assumptions,
+      },
+    }
+    job.logs.push(`Planned ${planned.queries.length} targeted research queries`)
+    return
+  }
+  job.researchPlanState = 'fallback'
+}
+
 async function runResearchBatch(job, apiKey) {
+  await maybePlanResearchQueries(job, apiKey)
   const queries = job.researchQueries || []
   if (job.researchIdx >= queries.length) {
     job.phase = 'synthesize'

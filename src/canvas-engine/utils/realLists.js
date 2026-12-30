@@ -12,7 +12,7 @@
  * text reaches a rich frame (text, card): a sticky keeps marks only, and a
  * person's own typing is never rewritten.
  */
-import { markdownToSafeHtml } from './markdownToSafeHtml.js'
+import { asParagraphs, markdownToSafeHtml, taskListHtml } from './markdownToSafeHtml.js'
 import { splitTopLevelBlocks } from './normalizeRichHtml.js'
 
 const BULLETS = '•●◦▪‣⁃'
@@ -46,19 +46,6 @@ export function markdownWithRealLists(text) {
       return line
     })
     .join('\n')
-}
-
-/** An item's words as block HTML: already paragraphs, or one paragraph. */
-const asParagraphs = (inner) => (/^\s*<p\b/i.test(inner) ? inner : `<p>${inner}</p>`)
-
-/** One to-do item as the editor writes it, so the face and the editor agree. */
-export function taskItemHtml(checked, inner) {
-  const box = checked ? '<input type="checkbox" checked="checked">' : '<input type="checkbox">'
-  return `<li data-type="taskItem" data-checked="${checked}" class="task-item"><label>${box}<span></span></label><div>${asParagraphs(inner)}</div></li>`
-}
-
-export function taskListHtml(items) {
-  return `<ul data-type="taskList" class="task-list">${items.map((item) => taskItemHtml(item.checked, item.inner)).join('')}</ul>`
 }
 
 /** The mark that opens a line of HTML, and the line without it. */
@@ -186,5 +173,6 @@ export function htmlWithRealLists(html) {
  * @returns {string}
  */
 export function markdownToRichHtml(text) {
-  return htmlWithRealLists(markdownToSafeHtml(markdownWithRealLists(text)))
+  // Boxes stay as typed here: one box makes the whole list a to-do list, which htmlWithRealLists does.
+  return htmlWithRealLists(markdownToSafeHtml(markdownWithRealLists(text), { taskLists: false }))
 }

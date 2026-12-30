@@ -41,6 +41,48 @@ describe('validateCoreToolArgs', () => {
     expect(r?.errors).toContain('focusAreas may contain at most 3 items')
   })
 
+  it('validates optional queries on durable research jobs', () => {
+    expect(
+      validateCoreToolArgs('enqueue_research_report_job', {
+        topic: 'museum membership pricing',
+        queries: [
+          'museum membership tier pricing retention renewal rates',
+          'why museum members stop renewing churn survey evidence',
+        ],
+      }),
+    ).toBeNull()
+    expect(
+      validateCoreToolArgs('enqueue_research_report_job', {
+        topic: 'museum membership pricing',
+        queries: 'not an array',
+      })?.errors,
+    ).toContain('queries must contain between 1 and 6 search queries')
+    expect(
+      validateCoreToolArgs('enqueue_research_report_job', {
+        topic: 'museum membership pricing',
+        queries: [],
+      })?.errors,
+    ).toContain('queries must contain between 1 and 6 search queries')
+    expect(
+      validateCoreToolArgs('enqueue_research_report_job', {
+        topic: 'museum membership pricing',
+        queries: ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7'],
+      })?.errors,
+    ).toContain('queries must contain between 1 and 6 search queries')
+    expect(
+      validateCoreToolArgs('enqueue_research_report_job', {
+        topic: 'museum membership pricing',
+        queries: ['valid query terms', '   '],
+      })?.errors,
+    ).toContain('queries must contain non-empty strings')
+    expect(
+      validateCoreToolArgs('enqueue_research_report_job', {
+        topic: 'museum membership pricing',
+        queries: ['https://example.com/study'],
+      })?.errors,
+    ).toContain('queries must be search terms, not URLs')
+  })
+
   it('validates legacy enqueue_canvas_job alias', () => {
     const r = validateCoreToolArgs('enqueue_canvas_job', { topic: '  ' })
     expect(r?.errors).toContain('topic is required (min 3 characters)')

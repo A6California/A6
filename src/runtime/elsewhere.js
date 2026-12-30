@@ -8,6 +8,7 @@
  */
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { displayInboxTitle } from '../lib/home-board.js'
 import { productCanvasId } from '../storage/store.js'
 import { boardFiles, shapeText } from './workspace-search.js'
 import { boardLabel } from './dream-sources.js'
@@ -21,7 +22,8 @@ const MAX_LINE_CHARS = 70
 const MAX_BOARD_BYTES = 2 * 1024 * 1024
 const HOUR_MS = 60 * 60 * 1000
 const YESTERDAY_LINES = 3
-const YESTERDAY_LINE_CHARS = 140
+// Long enough to keep a whole thought: at 140 the cut fell in the middle of what was wrong.
+const YESTERDAY_LINE_CHARS = 400
 // Words that point back to yesterday. Only then does the peek come along, so
 // small talk on a new day does not keep pulling yesterday back up.
 const POINTS_TO_YESTERDAY = /\b(yesterday|last night|slept on|where (we|i) left off|where were we|i går|igår)\b/i
@@ -48,10 +50,12 @@ function clip(text, max = MAX_LINE_CHARS) {
 }
 
 /**
- * The last few things the person said in yesterday's daily-board chat, so a
- * passing "yesterday" has its context at hand (Em Policy P2: curious when it
- * is cheap). Only when their message points back to yesterday; one small
- * file read; [] when there is no chat or this is it.
+ * What yesterday's daily-board chat held, so a passing "yesterday" has its
+ * context at hand (Em Policy P2: curious when it is cheap). Their own words,
+ * one per line and long enough to keep the thought. Work done by voice saves
+ * only Em's row, so a day with none of their words gives hers, named as hers.
+ * Only when their message points back to yesterday; one small file read; []
+ * when there is no chat or this is it.
  */
 export async function describeYesterdayChat({ message, ...where } = {}) {
   return pointsToYesterday(message) ? readYesterdayChat(where) : []
@@ -59,15 +63,20 @@ export async function describeYesterdayChat({ message, ...where } = {}) {
 
 async function readYesterdayChat({ vaultRoot, surfaceId, now = new Date() }) {
   const today = now instanceof Date ? now : new Date(Number(now))
-  const key = `daily-${localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1))}`
-  if (key === surfaceId) return []
-  const file = join(vaultPaths(vaultRoot).threads, `${key}.jsonl`)
+  const day = localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1))
+  if (`daily-${day}` === surfaceId) return []
+  const file = join(vaultPaths(vaultRoot).threads, `daily-${day}.jsonl`)
   const info = await stat(file).catch(() => null)
   if (!info) return []
   const { messages } = await readMessages(file, info.size)
-  const said = messages.filter((message) => message.role === 'user').slice(-YESTERDAY_LINES)
-  if (!said.length) return []
-  return [`  • Yesterday's daily board chat, what they said last: ${said.map((message) => `"${clip(message.content, YESTERDAY_LINE_CHARS)}"`).join(' · ')}`]
+  const theirs = messages.filter((message) => message.role === 'user')
+  const lead = theirs.length ? 'what they told you in' : 'what you told them in'
+  const rows = (theirs.length ? theirs : messages).slice(-YESTERDAY_LINES)
+  if (!rows.length) return []
+  return [
+    `  • Yesterday (${day}), ${lead} the daily board chat:`,
+    ...rows.map((message) => `    "${clip(message.content, YESTERDAY_LINE_CHARS)}"`),
+  ]
 }
 
 /** Top-left first, the way a person reads a board. */
@@ -76,6 +85,7 @@ function readingOrder(a, b) {
 }
 
 function boardName(document, surfaceId) {
+  if (surfaceId === 'home') return displayInboxTitle(document?.title)
   const title = String(document?.title || '').trim()
   return title || boardLabel(surfaceId)
 }
@@ -126,7 +136,7 @@ function elsewhereNote(lines, items, yesterday) {
   if (!lines.length && !yesterday.length) return { text: '', counts: { boards: 0, items: 0 } }
   return {
     text: ['[ELSEWHERE: other boards they touched recently. Facts, not tasks.]', ...lines, ...yesterday].join('\n'),
-    counts: { boards: lines.length, items, ...(yesterday.length ? { yesterday: yesterday.length } : {}) },
+    counts: { boards: lines.length, items, ...(yesterday.length ? { yesterday: yesterday.length - 1 } : {}) },
   }
 }
 

@@ -113,6 +113,8 @@ function listBlockToParagraphs(block) {
       .replace(/<label\b[^>]*>[\s\S]*?<\/label>/gi, '')
       .replace(/<input\b[^>]*>/gi, '')
       .trim()
+      // A to-do's words sit in a <div>: left there, the line becomes <p><div><p>.
+      .replace(/^<div>\s*<p\b[^>]*>([\s\S]*)<\/p>\s*<\/div>$/i, '$1')
     // A bullet carries no information a sticky needs; the order of a numbered list does.
     if (body) items.push(`<p>${ordered ? `${items.length + 1}. ` : ''}${body}</p>`)
   }

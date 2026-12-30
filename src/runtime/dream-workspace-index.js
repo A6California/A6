@@ -1,4 +1,5 @@
 import { readFile, stat } from 'node:fs/promises'
+import { displayInboxTitle } from '../lib/home-board.js'
 import { productCanvasId } from '../storage/store.js'
 import { workspaceIndexToc, writeWorkspaceIndex } from '../vault/dream-artifacts.js'
 export { workspaceIndexToc }
@@ -239,7 +240,7 @@ function renderIndexBody({ projects, dailies, home, openThreads, skills }) {
     blocks.push(`## Project boards (${projects.length})\n${projects.map(formatBoardLine).join('\n')}`)
   }
   if (home) {
-    blocks.push(`## Home board\n${formatBoardLine(home)}`)
+    blocks.push(`## ${displayInboxTitle(home.title)}\n${formatBoardLine(home)}`)
   }
   if (dailies.length) {
     blocks.push(`## Recent daily boards (${dailies.length})\n${dailies.map(formatBoardLine).join('\n')}`)

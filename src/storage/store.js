@@ -5,6 +5,7 @@ import { atomicWriteJson } from '../lib/atomic-write.js'
 import { DEFAULT_HOME_TITLE, displayHomeTitle, needsDefaultHomeTitle } from '../lib/home-board.js'
 import { isBackgroundPattern, normalizeViewCamera } from '../lib/canvas-view.js'
 import { appDataPaths, canvasFile, canvasRelpath, viewDefaultsFile, viewFile, vaultPaths } from '../lib/paths.js'
+import { withoutSyncConflicts } from '../lib/sync-folder.js'
 import { isDailyId, slugify } from '../lib/slug.js'
 import {
   collectAssetHashesFromSnapshot,
@@ -75,6 +76,33 @@ function uniqueProjectSlug(title, taken) {
   return `${base}-${n}`
 }
 
+const inboxShapesCache = new Map()
+
+/**
+ * Whether the stored Home board (the Inbox) has anything on it. Unreadable
+ * files count as used, so a board is never hidden by mistake.
+ */
+async function inboxHasShapes(vaultRoot) {
+  const file = vaultPaths(vaultRoot).home
+  let info
+  try {
+    info = statSync(file)
+  } catch {
+    return false
+  }
+  const cached = inboxShapesCache.get(file)
+  if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) return cached.used
+  let used = true
+  try {
+    const shapes = JSON.parse(await readFile(file, 'utf8'))?.shapes
+    used = Boolean(shapes) && Object.keys(shapes).length > 0
+  } catch {
+    used = true
+  }
+  inboxShapesCache.set(file, { mtimeMs: info.mtimeMs, size: info.size, used })
+  return used
+}
+
 export async function listVaultBoards(vaultRoot, ctx = {}) {
   return withDb(vaultRoot, ctx, async (db) => {
     return listCanvases(db).map((row) => {
@@ -93,6 +121,17 @@ export async function listVaultBoards(vaultRoot, ctx = {}) {
       }
     })
   })
+}
+
+/**
+ * The boards a person picks from (sidebar, Desk, ⌘K). Same as listVaultBoards,
+ * except an Inbox with nothing on it is left out: new people never see one.
+ * Sync, check-ins and Em still read every board through listVaultBoards.
+ */
+export async function listShownBoards(vaultRoot, ctx = {}) {
+  const boards = await listVaultBoards(vaultRoot, ctx)
+  if (!boards.some((board) => board.kind === 'home') || await inboxHasShapes(vaultRoot)) return boards
+  return boards.filter((board) => board.kind !== 'home')
 }
 
 export async function createProjectBoard(vaultRoot, { title } = {}, ctx = {}) {
@@ -158,14 +197,17 @@ export async function renameBoard(vaultRoot, { kind, id, title }, ctx = {}) {
   }
 }
 
-export async function patchProjectBoard(vaultRoot, { id, starred, archived }, ctx = {}) {
-  const loaded = await loadCanvas(vaultRoot, 'project', id, ctx)
+/** Pin or archive a project board, or the Inbox (the stored Home board). */
+export async function patchBoard(vaultRoot, { kind = 'project', id, starred, archived }, ctx = {}) {
+  if (kind !== 'project' && kind !== 'home') throw new Error('Only project boards and the Inbox can be pinned or archived')
+  const boardId = kind === 'home' ? 'home' : id
+  const loaded = await loadCanvas(vaultRoot, kind, boardId, ctx)
   if (!loaded) throw new Error('Board not found')
   const nextStarred = starred === undefined ? Boolean(loaded.document.starred) : Boolean(starred)
   const nextArchived = archived === undefined ? Boolean(loaded.document.archived) : Boolean(archived)
   const saved = await saveCanvas(vaultRoot, {
-    kind: 'project',
-    id,
+    kind,
+    id: boardId,
     snapshot: {
       ...loaded.document,
       camera: loaded.view?.camera,
@@ -177,13 +219,13 @@ export async function patchProjectBoard(vaultRoot, { id, starred, archived }, ct
     title: loaded.document.title,
   }, ctx)
   return {
-    id,
-    kind: 'project',
-    title: loaded.document.title,
+    id: boardId,
+    kind,
+    title: kind === 'home' ? displayHomeTitle(loaded.document.title) : loaded.document.title,
     starred: nextStarred,
     archived: nextArchived,
-    canvasId: `project-${id}`,
-    href: `/project/${id}`,
+    canvasId: productCanvasId(kind, boardId),
+    href: productHref(kind, boardId),
     rev: saved.rev,
   }
 }
@@ -469,7 +511,7 @@ function catalogCanvasFiles(vaultRoot) {
     canvases.push({ kind: 'home', id: 'home', file: paths.home, rel: 'canvases/home.json' })
   }
   if (existsSync(paths.daily)) {
-    for (const name of readdirSync(paths.daily)) {
+    for (const name of withoutSyncConflicts(readdirSync(paths.daily))) {
       if (!name.endsWith('.json')) continue
       canvases.push({
         kind: 'daily',
@@ -480,7 +522,7 @@ function catalogCanvasFiles(vaultRoot) {
     }
   }
   if (existsSync(paths.projects)) {
-    for (const name of readdirSync(paths.projects)) {
+    for (const name of withoutSyncConflicts(readdirSync(paths.projects))) {
       if (!name.endsWith('.json')) continue
       canvases.push({
         kind: 'project',

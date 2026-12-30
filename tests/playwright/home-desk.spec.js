@@ -34,7 +34,7 @@ test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: 'ignoreEr
 test.describe('Home desk', () => {
   test.beforeEach(async ({ page }) => { await settled(page) })
 
-  test('lands on Home with boards as pictures, the week, and the Inbox', async ({ page, request }) => {
+  test('lands on Home with boards as pictures and the week', async ({ page, request }) => {
     const board = await createBoard(request, 'Desk proof board')
     await page.goto('/')
     const desk = page.getByTestId('home-desk')
@@ -47,13 +47,11 @@ test.describe('Home desk', () => {
     const card = page.getByTestId(`desk-board-project-${board.id}`)
     await expect(card).toContainText('Desk proof board')
     await expect(card.locator('svg')).toHaveCount(1)
-    await expect(page.getByTestId('desk-board-home')).toContainText('Inbox')
     await expect(desk.locator('.desk-week .desk-day')).toHaveCount(7)
     await expect(desk.locator('.desk-day--today')).toContainText('Today')
 
     await openNav(page)
     await expect(page.getByTestId('sidebar-desk')).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByTestId('sidebar-home')).toContainText('Inbox')
 
     await card.click()
     await expect(page).toHaveURL(new RegExp(`/project/${board.id}$`))
@@ -120,12 +118,35 @@ test.describe('Home desk', () => {
     await expect(page.getByTestId('desk-greeting')).toHaveText(/^Good (night|morning|afternoon|evening)$/)
   })
 
-  test('the Inbox is still the board Em places work on', async ({ page }) => {
+  test('an empty Inbox is not shown; one with something on it is, and it archives', async ({ page, request }) => {
+    // The Inbox file may hold work from earlier specs: empty it first. The save needs the
+    // current version, or the server refuses it as stale and the old work stays.
+    const before = await (await request.get('/api/canvas/load?canvasId=home')).json()
+    const emptied = await request.post('/api/canvas/save', { data: { canvasId: 'home', baseUpdatedAt: before.updatedAt, snapshot: { version: 2, shapes: {}, pages: { 'page-1': { id: 'page-1', name: 'Idea', index: 0 } }, currentPageId: 'page-1' } } })
+    expect(emptied.ok()).toBe(true)
     await page.goto('/')
-    await page.getByTestId('desk-board-home').click()
-    await expect(page).toHaveURL(/\/home$/)
+    await expect(page.getByTestId('home-desk')).toBeVisible()
+    await expect(page.getByTestId('desk-board-home')).toHaveCount(0)
+    await openNav(page)
+    await expect(page.getByTestId('sidebar-home')).toHaveCount(0)
+
+    // An old link still opens it, and it keeps a row while open.
+    await page.goto('/home')
     await page.waitForSelector('.nce-root', { timeout: 20_000 })
     await expect(page.getByTestId('canvas-place')).toHaveText('Inbox')
+    await openNav(page)
+    await expect(page.getByTestId('sidebar-home')).toContainText('Inbox')
+
+    const loaded = await (await request.get('/api/canvas/load?canvasId=home')).json()
+    const note = { id: 'inbox-proof', type: 'note', x: 0, y: 0, w: 200, h: 160, props: { content: 'Pricing scan', color: 'yellow' } }
+    await request.post('/api/canvas/save', { data: { canvasId: 'home', baseUpdatedAt: loaded.updatedAt, snapshot: { ...loaded.snapshot, shapes: { [note.id]: note } } } })
+    await page.goto('/')
+    await expect(page.getByTestId('desk-board-home')).toContainText('Inbox')
+    await openNav(page)
+    await page.getByTestId('sidebar-home').hover()
+    await page.getByTestId('sidebar-board-archive-home').click()
+    await expect(page.getByTestId('sidebar-home')).toHaveCount(0)
+    await request.post('/api/canvas/patch', { data: { canvasId: 'home', archived: false } })
   })
 })
 

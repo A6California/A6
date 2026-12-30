@@ -409,6 +409,38 @@ const ShapeWrapper = memo(function ShapeWrapper({
   )
 })
 
+// React.memo skips the wrapper body, but building a fresh element for every
+// visible shape still sends React a new set of props to compare. Reuse the
+// resting element across placements, selection changes and editor transitions.
+function createWrapperRenderer(onPointerDown, onShapeHoverEnter, onShapeHoverLeave) {
+  const resting = new WeakMap()
+  return (shape, clipFrame, selected, showHoverRing, isEditingExternal, isCropping) => {
+    const idle = !selected && !showHoverRing && !isEditingExternal && !isCropping
+    if (idle) {
+      const previous = resting.get(shape)
+      // A containing frame can move even when its child keeps its identity.
+      if (previous && previous.props.clipFrame === clipFrame) return previous
+    }
+    const Wrapper = shape.type === 'draw' ? DrawShapeWrapper : ShapeWrapper
+    const element = (
+      <Wrapper
+        key={shape.id}
+        shape={shape}
+        selected={selected}
+        isEditingExternal={isEditingExternal}
+        isCropping={isCropping}
+        showHoverRing={showHoverRing}
+        clipFrame={clipFrame}
+        onPointerDown={onPointerDown}
+        onShapeHoverEnter={onShapeHoverEnter}
+        onShapeHoverLeave={onShapeHoverLeave}
+      />
+    )
+    if (idle) resting.set(shape, element)
+    return element
+  }
+}
+
 /**
  * A line at its own zIndex among the shapes. The SVG is a 1px box at the page
  * origin with visible overflow, so the line keeps page coordinates under the
@@ -474,7 +506,8 @@ export const ShapeLayer = memo(function ShapeLayer({
   const camera = useCanvasStore.getState().camera
   const { x: cx, y: cy, z: zoom } = camera
   const transform = layerTransform(camera)
-  const currentTool = useCanvasStore(s => s.currentTool)
+  // No blue hover ring while inking. Other tool switches keep the layer at rest.
+  const suppressShapeHover = useCanvasStore(s => s.currentTool === 'draw' || s.currentTool === 'highlight')
   const editingId = useCanvasStore(s => s.editingId)
   const imageFramingShapeId = useCanvasStore(s => s.imageFramingShapeId)
   const activeGroupId = useCanvasStore(s => s.activeGroupId ?? null)
@@ -484,9 +517,6 @@ export const ShapeLayer = memo(function ShapeLayer({
   const prevSelectedIdsRef = useRef(selectedIds)
   /** Latest pointer position — click-to-deselect often skips pointerleave; pointerdown must update this. */
   const lastPointerRef = useRef({ x: 0, y: 0 })
-
-  /** No blue hover ring while pen/highlighter — reads as select, not ink. */
-  const suppressShapeHover = currentTool === 'draw' || currentTool === 'highlight'
 
   useEffect(() => {
     const onCamera = (cam) => {
@@ -619,6 +649,10 @@ export const ShapeLayer = memo(function ShapeLayer({
     if (next instanceof Node && e.currentTarget.contains(next)) return
     setHoveredId((h) => (h === shapeId ? null : h))
   }, [])
+  const renderWrapper = useMemo(
+    () => createWrapperRenderer(onShapePointerDown, handleShapeHoverEnter, handleShapeHoverLeave),
+    [onShapePointerDown, handleShapeHoverEnter, handleShapeHoverLeave],
+  )
   const showsHoverRing = (shapeId) =>
     hoverTarget === shapeId && !selectedIds.has(shapeId) && !suppressShapeHover
 
@@ -647,33 +681,9 @@ export const ShapeLayer = memo(function ShapeLayer({
           return <GroupHoverOutline key={shape.id} shape={shape} visible={showHoverRing} />
         }
         const clipFrame = clipFrameFor(shapesById, shape)
-        if (shape.type === 'draw') {
-          return (
-            <DrawShapeWrapper
-              key={shape.id}
-              shape={shape}
-              selected={selectedIds.has(shape.id)}
-              onPointerDown={onShapePointerDown}
-              showHoverRing={showHoverRing}
-              onShapeHoverEnter={handleShapeHoverEnter}
-              onShapeHoverLeave={handleShapeHoverLeave}
-              clipFrame={clipFrame}
-            />
-          )
-        }
-        return (
-          <ShapeWrapper
-            key={shape.id}
-            shape={shape}
-            selected={selectedIds.has(shape.id)}
-            isEditingExternal={editingId === shape.id}
-            isCropping={imageFramingShapeId === shape.id}
-            onPointerDown={onShapePointerDown}
-            showHoverRing={showHoverRing}
-            onShapeHoverEnter={handleShapeHoverEnter}
-            onShapeHoverLeave={handleShapeHoverLeave}
-            clipFrame={clipFrame}
-          />
+        return renderWrapper(
+          shape, clipFrame, selectedIds.has(shape.id), showHoverRing,
+          editingId === shape.id, imageFramingShapeId === shape.id,
         )
       })}
     </div>

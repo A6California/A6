@@ -25,12 +25,16 @@ describe('find_image_visual_anchors', () => {
   const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    process.env.OPENROUTER_API_KEY = 'test-or-key'
+    // A6_OPENROUTER_API_KEY wins over OPENROUTER_API_KEY (src/runtime/keys.js),
+    // so a key set in the shell must not reach these tests.
+    vi.stubEnv('A6_OPENROUTER_API_KEY', undefined)
+    vi.stubEnv('OPENROUTER_API_KEY', 'test-or-key')
     delete process.env.A6_GROUNDING_MODEL
   })
 
   afterEach(() => {
     globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
     process.env = { ...originalEnv }
     vi.restoreAllMocks()
   })

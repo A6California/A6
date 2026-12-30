@@ -76,10 +76,20 @@ export const schema = {
           description:
             'Up to 3 short angles, each a few words, each used as its own search query (e.g. ["market size", "regulatory risks", "key players"]). Keep them terse — these are search terms, not instructions.',
         },
+        queries: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'Optional: 1–6 targeted, domain-anchored web search queries (6–11 content words each, distinct angles, no URLs or generic filler like "overview key facts and trends"). Include a critic-worded disconfirming query when an assumption is untested. When omitted, the server plans queries from topic, focusAreas, and board context.',
+        },
       },
       required: ['topic'],
     },
   },
+}
+
+function extractPlannedQueries(args) {
+  return Array.isArray(args.queries) ? args.queries.slice(0, 6) : []
 }
 
 export const legacySchema = {
@@ -122,6 +132,7 @@ export async function handler(args, ctx) {
     outputStyle,
     sourceCount,
     focusAreas,
+    queries: extractPlannedQueries(args),
     userGrounding,
     boardSources,
     skipWorkerQueue,

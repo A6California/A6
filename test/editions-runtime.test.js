@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { atomicWriteJson } from '../src/lib/atomic-write.js'
 import { canvasFile } from '../src/lib/paths.js'
 import { editionsEnabled, readEdition, saveEdition } from '../src/vault/editions.js'
@@ -14,10 +14,10 @@ import {
 } from '../src/runtime/experimental-settings.js'
 import { handleEmKeyRoutes } from '../src/runtime/muse-keys-http.js'
 import { createVaultKv } from '../src/runtime/vault-kv.js'
-import { createJobRunner } from '../src/runtime/job-runner.js'
+import { createJobRunner, publicJob } from '../src/runtime/job-runner.js'
 import { buildSearchQuery, runEdition } from '../src/editions/runner.js'
 import { saveModelKeys } from '../src/runtime/keys.js'
-import { runEditionsTool, scanDueEditions } from '../src/runtime/local-editions.js'
+import { executeLocalEditionJob, runEditionsTool, scanDueEditions } from '../src/runtime/local-editions.js'
 import { localCapabilityAccess } from '../src/runtime/local-skills.js'
 import { localTurnTools } from '../src/runtime/local-turn-tools.js'
 import { discoverMarkdownSkills, getVisibleSkillInventory } from '../server/agent-v2/skills/index.js'
@@ -37,7 +37,12 @@ function makeTempDirs() {
   }
 }
 
+// No test here may reach a real search provider with a developer's own key.
+beforeEach(() => vi.stubEnv('TAVILY_API_KEY', ''))
+
 afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
   while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true })
 })
 
@@ -243,6 +248,7 @@ describe('Editions runtime, runner, passive learning, and chat cancel (A6-640)',
     })
     expect(day1.ops).toHaveLength(1)
     expect(day1.learnedNote).toBeNull()
+    expect(day1.webSearch).toBeNull()
     const deliveredId = day1.ops[0].params.config.id
 
     // Simulate user shrinking Day 1's delivered document to 520×680 and changing colour to blush
@@ -634,11 +640,131 @@ describe('Editions runtime, runner, passive learning, and chat cancel (A6-640)',
     })).rejects.toThrow(/did not fill any content slots/i)
   })
 
+  it.each([
+    ['exception', async () => { throw new Error('Search failed (429): quota exhausted') }, 'Search failed (429): quota exhausted'],
+    ['exception', () => { throw new Error('Connection reset') }, 'Connection reset'],
+    ['provider_error', async () => ({ results: [], providerError: 'Tavily 503' }), 'Tavily 503'],
+    ['unconfigured', null, 'no search provider'],
+    ['unconfigured', async () => ({ results: [], provider: 'none' }), 'no search provider'],
+    ['empty', async () => ({ results: [], provider: 'openrouter' }), 'returned no results'],
+    ['no_sources', async () => ({ results: [], rawExcerpt: 'Sorry, I do not have web search available.', provider: 'openrouter' }), 'Sorry, I do not have web search available.'],
+    ['provider_error', async () => ({ results: [], rawExcerpt: "I can't search and don't have access.", providerError: 'Tavily 503' }), 'I can’t search and don’t have access.'],
+  ])('carries %s through the fill prompt and finished job (case %#)', async (status, searchImpl, reason) => {
+    const { vaultRoot, appData } = makeTempDirs()
+    const { edition } = await saveEdition(vaultRoot, normalizeEdition({
+      name: 'Design news',
+      intent: 'Today’s design news.',
+      specimen: getStarterEdition('morning-page').specimen,
+    }))
+    const editionLlm = vi.fn(async () => JSON.stringify({ slots: { s1: 'Local recap' } }))
+    const ctx = { env: { A6_APPDATA: appData }, editionSearch: searchImpl, editionLlm }
+    const job = { jobType: 'edition', phase: 'compose', editionId: edition.id, surfaceId: 'home' }
+    await executeLocalEditionJob(job, null, { vaultRoot, ctx })
+
+    const prompt = JSON.parse(editionLlm.mock.calls[0][0].messages[1].content)
+    expect(prompt.webSources).toContain(reason)
+    expect(prompt.webSources).not.toContain('(no web search run)')
+    expect(job.webSearch).toEqual({ status, message: prompt.webSources })
+    expect(job.logs).toContain(job.webSearch.message)
+    expect(publicJob(job).webSearch).toEqual(job.webSearch)
+    expect(job.status).toBe('done')
+    expect(job.canvasQueue).toHaveLength(1)
+    expect(job.sourceUrls).toEqual([])
+  })
+
+  it('searches with Tavily when no model helper key is configured', async () => {
+    const { vaultRoot, appData } = makeTempDirs()
+    const edition = normalizeEdition({
+      name: 'Design news',
+      intent: 'Today’s design news.',
+      specimen: getStarterEdition('morning-page').specimen,
+    })
+    vi.stubEnv('TAVILY_API_KEY', 'tvly-fixture')
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({
+      results: [{ title: 'New releases', url: 'https://example.org/releases', content: 'Out today.' }],
+    })))
+    vi.stubGlobal('fetch', fetchSpy)
+    const result = await runEdition({
+      edition, vaultRoot, surfaceId: 'home',
+      customLlm: async () => JSON.stringify({ slots: { s1: 'Design recap' } }),
+      ctx: { env: { A6_APPDATA: appData } },
+    })
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(fetchSpy.mock.calls[0][0]).toBe('https://api.tavily.com/search')
+    expect(result.webSearch.status).toBe('ok')
+    expect(result.sourceUrls).toEqual(['https://example.org/releases'])
+  })
+
+  it('keeps the subject that follows a formatting clause', () => {
+    const intent = 'Find the latest news, write it in English, focusing on Japan and solar power'
+    expect(buildSearchQuery({ intent }, 'Thursday, Dec 3, 2026'))
+      .toBe('Find the latest news, focusing on Japan and solar power Thursday, Dec 3, 2026')
+  })
+
+  it.each([
+    ['Find the latest news, write it in English focusing on Japan', 'Find the latest news focusing on Japan'],
+    ['Latest papers, summarize each in prose about solar power', 'Latest papers about solar power'],
+    ['Latest news, present them as a list of Japanese solar firms', 'Latest news Japanese solar firms'],
+    ['Latest news; format it as bullet points with clean source links.', 'Latest news.'],
+    ['Latest news, write in Tokyo about transit', 'Latest news, write in Tokyo about transit'],
+  ])('strips only the formatting words from %j', (intent, query) => {
+    expect(buildSearchQuery({ intent })).toBe(query)
+  })
+
+  it('redacts credentials from search errors before returning them or sending them to fill', async () => {
+    const { vaultRoot, appData } = makeTempDirs()
+    const edition = normalizeEdition({
+      name: 'Design news',
+      intent: 'Today’s design news.',
+      specimen: getStarterEdition('morning-page').specimen,
+    })
+    const customLlm = vi.fn(async () => JSON.stringify({ slots: { s1: 'Local recap' } }))
+    const result = await runEdition({
+      edition, vaultRoot, surfaceId: 'home', customLlm,
+      ctx: { env: { A6_APPDATA: appData, A6_OPENROUTER_API_KEY: 'fixture-value' } },
+      searchImpl: async (_query, { apiKey }) => {
+        throw new Error(`Unauthorized: ${apiKey}\nBearer example-token`)
+      },
+    })
+    expect(result.webSearch.status).toBe('exception')
+    expect(result.webSearch.message).toContain('Unauthorized')
+    expect(result.webSearch.message).not.toMatch(/fixture-value|example-token|\n/)
+    expect(JSON.parse(customLlm.mock.calls[0][0].messages[1].content).webSources).toBe(result.webSearch.message)
+  })
+
+  it('keeps usable fallback sources alongside a provider error', async () => {
+    const { vaultRoot, appData } = makeTempDirs()
+    const edition = normalizeEdition({
+      name: 'Design news',
+      intent: 'Today’s design news.',
+      specimen: getStarterEdition('morning-page').specimen,
+    })
+    const customLlm = vi.fn(async () => JSON.stringify({ slots: { s1: 'Design recap' } }))
+    const searchImpl = vi.fn(async () => ({
+      provider: 'openrouter',
+      providerError: 'Tavily 503',
+      results: [{ title: 'New releases', url: 'https://example.org/releases' }],
+    }))
+    const result = await runEdition({
+      edition, vaultRoot, surfaceId: 'home', customLlm, searchImpl,
+      ctx: { env: { A6_APPDATA: appData } },
+    })
+    expect(searchImpl.mock.calls[0][1].intent).toMatchObject({ recency: 'day', kind: 'news' })
+    expect(result.webSearch.status).toBe('partial')
+    expect(result.sourceUrls).toEqual(['https://example.org/releases'])
+    const { webSources } = JSON.parse(customLlm.mock.calls[0][0].messages[1].content)
+    expect(webSources).toContain('Tavily 503')
+    expect(webSources).toContain('New releases (https://example.org/releases)')
+  })
+
   it('preserves todayLabel in long search queries, passes extractPoints:false, and forwards rawExcerpt to fill', async () => {
     const longIntent = 'Each weekday find one HCI or design paper from the last 7 days plus one article or blog post published that day, chosen for Espen preferences or recent topics, such as Anthropic, and summarize each in substantive prose paragraphs rather than bullets with clean source links; if no suitable same-day post is available, say so rather than invent one.'
     const query = buildSearchQuery({ name: 'HCI + Design papers', intent: longIntent }, 'Thursday, Dec 3, 2026')
     expect(query.length).toBeLessThanOrEqual(320)
     expect(query.endsWith('Thursday, Dec 3, 2026')).toBe(true)
+    expect(query).toContain('HCI or design paper')
+    expect(query).toContain('Anthropic')
+    expect(query).not.toContain('prose paragraphs')
 
     const { vaultRoot, appData } = makeTempDirs()
     const starter = getStarterEdition('morning-page')
@@ -665,7 +791,7 @@ describe('Editions runtime, runner, passive learning, and chat cancel (A6-640)',
       })
     })
 
-    await runEdition({
+    const result = await runEdition({
       edition,
       vaultRoot,
       surfaceId: 'daily-2026-12-03',
@@ -678,7 +804,10 @@ describe('Editions runtime, runner, passive learning, and chat cancel (A6-640)',
     })
 
     expect(searchSpy).toHaveBeenCalledTimes(1)
-    expect(searchSpy.mock.calls[0][1]).toMatchObject({ extractPoints: false, intent: { timeZone: 'America/Los_Angeles' } })
+    expect(searchSpy.mock.calls[0][0]).toBe(query)
+    expect(searchSpy.mock.calls[0][1]).toMatchObject({ extractPoints: false, intent: { timeZone: 'America/Los_Angeles', recency: 'week', kind: 'general' } })
+    expect(result.webSearch.status).toBe('ok')
+    expect(result.sourceUrls).toEqual(['https://anthropic.com/news/test'])
     expect(capturedPrompt).toContain('Published Dec 3, 2026: Anthropic shared new findings on agent evaluation.')
   })
 

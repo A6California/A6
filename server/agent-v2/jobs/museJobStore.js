@@ -40,7 +40,7 @@ function normalizeImagePlacement(placement = {}) {
  *   userId: string, surfaceId: string, title?: string,
  *   jobType?: 'research' | 'image' | 'recipe',
  *   // Research fields
- *   topic?: string, outputStyle?: string, sourceCount?: number, focusAreas?: string[],
+ *   topic?: string, outputStyle?: string, sourceCount?: number, focusAreas?: string[], queries?: string[],
  *   // Frozen user board/memory brief for synthesis fidelity (A6-371). Never used as a search query.
  *   userGrounding?: { text: string, included?: string[], dropped?: string[], chars?: number, charBudget?: number, capturedAt?: string } | null,
  *   // Sources earlier searches on this board found ({ title, url, content }), for the writer only.
@@ -60,7 +60,7 @@ export async function createEmJob(kv, {
   userId, surfaceId, title,
   jobType = 'research',
   // Research
-  topic, outputStyle = 'deep_dive', sourceCount = 10, focusAreas = [],
+  topic, outputStyle = 'deep_dive', sourceCount = 10, focusAreas = [], queries,
   userGrounding = null,
   boardSources = [],
   // Image
@@ -150,7 +150,7 @@ export async function createEmJob(kv, {
       updatedAt: now,
     }
   } else {
-    const researchQueries = buildResearchQueries(topic, { outputStyle, focusAreas, title })
+    const { researchQueries, researchPlanState } = resolveInitialResearchQueries({ topic, outputStyle, focusAreas, title, queries })
     const searchSubject = deriveSearchSubject(topic, title)
     // userGrounding is fidelity context for the writer only — never folded into
     // researchQueries / searchSubject (see deriveSearchSubject trap in A6-371).
@@ -185,6 +185,7 @@ export async function createEmJob(kv, {
       status: 'queued',
       phase: 'queued',
       researchQueries,
+      researchPlanState,
       researchIdx: 0,
       findings: [],
       logs: [`Queued up ${researchQueries.length} research steps`],
@@ -222,12 +223,44 @@ export const MAX_SEARCH_QUERY_CHARS = 320
 /** Length beyond which a topic is treated as a brief to be summarised, not a search subject. */
 const LONG_TOPIC_CHARS = 140
 
-function truncateQueryAtWord(text, max = MAX_SEARCH_QUERY_CHARS) {
+export function truncateQueryAtWord(text, max = MAX_SEARCH_QUERY_CHARS) {
   const s = String(text || '').trim().replace(/\s+/g, ' ')
   if (s.length <= max) return s
   const cut = s.slice(0, max)
   const lastSpace = cut.lastIndexOf(' ')
   return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[\s,;:.—-]+$/, '')
+}
+
+function cleanProvidedQueries(queries) {
+  if (!Array.isArray(queries)) return []
+  const seen = new Set()
+  const out = []
+  for (const item of queries) {
+    if (out.length >= 6 || typeof item !== 'string') continue
+    const collapsed = item.trim().replace(/\s+/g, ' ')
+    if (!collapsed || /https?:\/\//i.test(collapsed)) continue
+    const clamped = truncateQueryAtWord(collapsed, MAX_SEARCH_QUERY_CHARS)
+    const key = clamped.toLowerCase()
+    if (!clamped || seen.has(key)) continue
+    seen.add(key)
+    out.push(clamped)
+  }
+  return out
+}
+
+/**
+ * Use caller-supplied targeted queries directly when valid, otherwise fall back
+ * to template queries marked `'pending'` so the server planner can upgrade them.
+ */
+export function resolveInitialResearchQueries({ topic, outputStyle = 'deep_dive', focusAreas = [], title = '', queries = [] } = {}) {
+  const provided = cleanProvidedQueries(queries)
+  if (provided.length > 0) {
+    return { researchQueries: provided, researchPlanState: 'provided' }
+  }
+  return {
+    researchQueries: buildResearchQueries(topic, { outputStyle, focusAreas, title }),
+    researchPlanState: 'pending',
+  }
 }
 
 /**

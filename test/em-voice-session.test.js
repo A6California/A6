@@ -257,7 +257,7 @@ describe('emVoiceSession', () => {
 
     await vi.advanceTimersByTimeAsync(500)
     vi.useRealTimers()
-    expect(rig.sent.some((m) => m.item?.content?.[0]?.text?.includes('WORKER STOPPED, NOTHING RUNNING NOW'))).toBe(true)
+    expect(rig.sent.some((m) => m.item?.content?.[0]?.text?.includes('FINISHED, NOTHING RUNNING NOW'))).toBe(true)
   })
 
   it('auto-pauses mic when idle, detects echo, and sends tail [NOW VIEWING] notes without session.update', async () => {
@@ -563,5 +563,321 @@ describe('emVoiceSession', () => {
     expect(workSignal?.aborted).toBe(true)
     expect(stopEmTurnMock).toHaveBeenCalledWith('project-research')
     expect(useEmVoice.getState().boardWork).toBeNull()
+  })
+
+  it('strips round-1 preambles, keeps >220-char research replies with landedEdit status, shares ephemeral voiceContext while persisting substantive tasks to sidebar thread, and forwards workEvents on summary', async () => {
+    const rig = createFakeTransportRig({ model: 'gpt-realtime-2.1-mini', voice: 'marin', summaryEnabled: true })
+    const summaryRequests = []
+    const workerCalls = []
+    const threadUpdatedEvents = []
+    const onThreadUpdated = (ev) => threadUpdatedEvents.push(ev.detail)
+    window.addEventListener('a6:em-conversation-updated', onThreadUpdated)
+    const streamEmMock = vi.fn((opts) => {
+      workerCalls.push(opts)
+      const callIdx = workerCalls.length
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          if (callIdx === 1) {
+            opts.onEvent({ type: 'content', content: 'I’ll look for Katie Dill’s talks and writing first.' })
+            opts.onEvent({ type: 'thinking', text: 'Searching the web…' })
+            opts.onEvent({
+              type: 'content',
+              content: 'Found Katie Dill (Head of Design at Stripe). Key sources: '
+                + '1. Lenny’s Podcast (https://www.lennysnewsletter.com/p/building-beautiful-products-with) — quality reviews, essential journeys, and removing interference. '
+                + '2. Peter Yang interview (https://creatoreconomy.so/p/how-stripe-crafts-quality-products-katie-dill) — friction logs and minimum viable quality product. '
+                + '3. Dive Club 2026 (https://rss.com/podcasts/diveclub/2571450/) — Protodash and AI-era craft.',
+            })
+            opts.onEvent({ type: 'done', toolsUsed: ['web_search', 'read_page'], landedEdit: false, conversationPersisted: true })
+          } else if (callIdx === 2) {
+            opts.onEvent({ type: 'content', content: 'Which existing note should I move?' })
+            opts.onEvent({ type: 'done', toolsUsed: [], landedEdit: false, conversationPersisted: false })
+          } else {
+            opts.onEvent({ type: 'content', content: 'Placed Katie Dill research doc on the board.' })
+            opts.onEvent({ type: 'done', toolsUsed: ['search_and_create_document'], landedEdit: true, conversationPersisted: true })
+          }
+          resolve()
+        }, callIdx === 2 ? 400 : 120)
+      })
+    })
+    const fetchMock = vi.fn(async (url, init) => {
+      if (url === '/api/em/voice/session') {
+        return new Response(JSON.stringify({ sdpAnswer: 'v=0', model: 'gpt-realtime-2.1-mini', voice: 'marin', summaryEnabled: true }), { status: 200 })
+      }
+      if (url === '/api/em/voice/summary') {
+        summaryRequests.push(JSON.parse(init.body))
+        return new Response(JSON.stringify({ ok: true, title: 'Katie Dill', bullets: ['Sourced'], gist: 'Researched Katie Dill.', markdown: '### Katie Dill', source: 'fallback' }), { status: 200 })
+      }
+      return new Response('{}', { status: 404 })
+    })
+
+    try {
+      await startEmVoice({
+        surfaceId: 'research-board',
+        canvasId: 'research-board',
+        deps: {
+          fetch: fetchMock,
+          openVoiceWebRtcTransport: rig.openVoiceWebRtcTransport,
+          canvasStore: createFakeCanvasStore(),
+          streamEm: streamEmMock,
+          cancelDictation: async () => {},
+        },
+      })
+
+      vi.useFakeTimers()
+      rig.emit({ type: 'input_audio_buffer.speech_started', item_id: 'u_r1' })
+      rig.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'u_r1' })
+      rig.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'u_r1', transcript: 'Research Katie Dill at Stripe.' })
+      rig.emit({ type: 'response.created', response: { id: 'r_r1' } })
+      rig.emit({
+        type: 'response.function_call_arguments.done',
+        response_id: 'r_r1',
+        call_id: 'c_r1',
+        name: 'work_on_board',
+        arguments: JSON.stringify({ instruction: 'Research Katie Dill at Stripe and add cited findings.', kind: 'research' }),
+      })
+      rig.emit({ type: 'response.done', response: { id: 'r_r1', status: 'completed' } })
+      await vi.advanceTimersByTimeAsync(200)
+
+      const doneNote1 = rig.sent.find((m) => m.item?.content?.[0]?.text?.includes('TEXT ONLY (NO BOARD CHANGES MADE)'))?.item?.content?.[0]?.text || ''
+      expect(doneNote1).toContain('Katie Dill')
+      expect(doneNote1).toContain('https://rss.com/podcasts/diveclub/2571450/')
+      expect(doneNote1).not.toContain('I’ll look for Katie Dill’s talks and writing first.')
+      expect(doneNote1).toContain('Own what you put down or found in first person')
+      expect(workerCalls[0]).toMatchObject({ voiceWork: true, voiceWorkKind: 'research' })
+      expect(workerCalls[0].chatHistory).toEqual([])
+      expect(workerCalls[0].voiceContext.turns.some((t) => t.text === 'Research Katie Dill at Stripe.')).toBe(true)
+      // Persisted research task synced as an Em-only sidebar row with quiet eyebrow (zero fake user bubble).
+      const synced = readLocalConversation('research-board')
+      expect(synced).toHaveLength(1)
+      expect(synced[0]).toMatchObject({
+        role: 'assistant',
+        fromVoice: true,
+        workLabel: 'From voice · Research',
+        content: expect.stringContaining('Found Katie Dill (Head of Design at Stripe).'),
+      })
+      expect(threadUpdatedEvents).toEqual([{ surfaceId: 'research-board' }])
+
+      // Second call (conversationPersisted:false quick_edit returning text-only clarification) must speak aloud,
+      // receive ONLY durable board history in chatHistory, receive spoken turns + prior workOutputs in voiceContext,
+      // and NOT append to readLocalConversation or emit a thread update.
+      rig.emit({ type: 'response.created', response: { id: 'r_e1' } })
+      rig.emit({ type: 'response.output_audio_transcript.done', response_id: 'r_e1', item_id: 'a_e1', transcript: 'I found three strong Katie Dill sources.' })
+      rig.emit({ type: 'response.done', response: { id: 'r_e1', status: 'completed' } })
+      rig.emit({ type: 'input_audio_buffer.speech_started', item_id: 'u_r2' })
+      rig.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'u_r2' })
+      rig.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'u_r2', transcript: 'Move the note.' })
+      rig.emit({ type: 'response.created', response: { id: 'r_r2' } })
+      rig.emit({
+        type: 'response.function_call_arguments.done',
+        response_id: 'r_r2',
+        call_id: 'c_r2',
+        name: 'work_on_board',
+        arguments: JSON.stringify({ instruction: 'Move the note.', kind: 'quick_edit' }),
+      })
+      rig.emit({ type: 'response.done', response: { id: 'r_r2', status: 'completed' } })
+      await vi.advanceTimersByTimeAsync(320)
+      const responsesBefore = rig.sent.filter((m) => m.type === 'response.create').length
+      await vi.advanceTimersByTimeAsync(150)
+      expect(rig.sent.filter((m) => m.type === 'response.create').length).toBeGreaterThan(responsesBefore)
+      expect(rig.sent.some((m) => m.item?.content?.[0]?.text?.includes('Which existing note should I move?'))).toBe(true)
+      expect(workerCalls[1].voiceWorkKind).toBe('quick_edit')
+      expect(workerCalls[1].chatHistory.some((m) => m.content === 'Move the note.')).toBe(false)
+      expect(workerCalls[1].chatHistory.some((m) => m.content === 'I found three strong Katie Dill sources.')).toBe(false)
+      expect(workerCalls[1].chatHistory.some((m) => m.content === 'Research Katie Dill at Stripe and add cited findings.')).toBe(false)
+      expect(workerCalls[1].chatHistory.some((m) => m.content.includes('Found Katie Dill (Head of Design at Stripe).'))).toBe(true)
+      expect(workerCalls[1].voiceContext.turns.some((t) => t.text === 'Move the note.')).toBe(true)
+      expect(workerCalls[1].voiceContext.workOutputs[0]).toMatchObject({ kind: 'research', landedEdit: false })
+      expect(readLocalConversation('research-board')).toHaveLength(1)
+      expect(threadUpdatedEvents).toHaveLength(1)
+
+      // Third call lands on board and persists -> emits LANDED ON BOARD and updates sidebar thread.
+      rig.emit({ type: 'response.created', response: { id: 'r_r3' } })
+      rig.emit({
+        type: 'response.function_call_arguments.done',
+        response_id: 'r_r3',
+        call_id: 'c_r3',
+        name: 'work_on_board',
+        arguments: JSON.stringify({ instruction: 'Create the Katie Dill research document.', kind: 'build' }),
+      })
+      rig.emit({ type: 'response.done', response: { id: 'r_r3', status: 'completed' } })
+      await vi.advanceTimersByTimeAsync(200)
+      vi.useRealTimers()
+      expect(rig.sent.some((m) => m.item?.content?.[0]?.text?.includes('LANDED ON BOARD'))).toBe(true)
+      const afterThird = readLocalConversation('research-board')
+      expect(afterThird).toHaveLength(2)
+      expect(afterThird[1]).toMatchObject({
+        role: 'assistant',
+        fromVoice: true,
+        workLabel: 'From voice · Board edit',
+        content: 'Placed Katie Dill research doc on the board.',
+      })
+      expect(threadUpdatedEvents).toEqual([{ surfaceId: 'research-board' }, { surfaceId: 'research-board' }])
+
+      await stopEmVoice()
+      expect(summaryRequests).toHaveLength(1)
+      expect(summaryRequests[0]).toMatchObject({
+        model: 'gpt-realtime-2.1-mini',
+        voice: 'marin',
+      })
+      expect(summaryRequests[0].workEvents).toHaveLength(3)
+      expect(summaryRequests[0].workEvents[0]).toMatchObject({
+        kind: 'research',
+        landedEdit: false,
+        toolsUsed: ['web_search', 'read_page'],
+      })
+      expect(summaryRequests[0].workEvents[2]).toMatchObject({
+        kind: 'build',
+        landedEdit: true,
+        toolsUsed: ['search_and_create_document'],
+      })
+    } finally {
+      window.removeEventListener('a6:em-conversation-updated', onThreadUpdated)
+    }
+  })
+
+  it('sends tool follow-up response.create when audio finishes after read_board_items completes', async () => {
+    const rig = createFakeTransportRig()
+    const fetchMock = vi.fn(async (url) => {
+      if (url === '/api/em/voice/session') return new Response(JSON.stringify({ sdpAnswer: 'v=0', summaryEnabled: false }), { status: 200 })
+      return new Response('{}', { status: 200 })
+    })
+
+    await startEmVoice({
+      surfaceId: 'board-read',
+      deps: {
+        fetch: fetchMock,
+        openVoiceWebRtcTransport: rig.openVoiceWebRtcTransport,
+        getCanvasStore: createFakeCanvasStore,
+        whenBoardOpen: async () => true,
+        getEditor: () => ({}),
+        toolOverrides: {
+          collect: () => ({
+            shapes: [{ id: 'n1', type: 'note', x: 0, y: 0, w: 200, h: 120, props: { content: 'Katie Dill notes' } }],
+            selectedIds: [],
+            selectedShapes: [],
+            viewport: { x: 0, y: 0, width: 800, height: 600 },
+          }),
+        },
+      },
+    })
+
+    rig.emit({ type: 'response.created', response: { id: 'resp_read' } })
+    rig.emit({ type: 'output_audio_buffer.started', response_id: 'resp_read' })
+    rig.emit({
+      type: 'response.function_call_arguments.done',
+      response_id: 'resp_read',
+      call_id: 'call_read',
+      name: 'read_board_items',
+      arguments: JSON.stringify({ scope: 'board' }),
+    })
+    rig.emit({ type: 'response.done', response: { id: 'resp_read', status: 'completed' } })
+    await vi.waitFor(() => expect(useEmVoice.getState().toolActivity).toBe(''))
+
+    expect(rig.sent.some((m) => m.type === 'conversation.item.create' && m.item?.call_id === 'call_read')).toBe(true)
+    expect(rig.sent.filter((m) => m.type === 'response.create')).toHaveLength(0)
+
+    rig.emit({ type: 'output_audio_buffer.stopped', response_id: 'resp_read' })
+    expect(rig.sent.filter((m) => m.type === 'response.create')).toHaveLength(1)
+    expect(useEmVoice.getState().phase).toBe('thinking')
+  })
+
+  it('leaves speaking phase for thinking when audio ends during an async tool and flushes on completion', async () => {
+    const rig = createFakeTransportRig()
+    let resolveGlance
+    const fetchMock = vi.fn(async (url) => {
+      if (url === '/api/em/voice/session') return new Response(JSON.stringify({ sdpAnswer: 'v=0', summaryEnabled: false }), { status: 200 })
+      return new Response('{}', { status: 200 })
+    })
+
+    await startEmVoice({
+      surfaceId: 'board-look',
+      deps: {
+        fetch: fetchMock,
+        openVoiceWebRtcTransport: rig.openVoiceWebRtcTransport,
+        getCanvasStore: createFakeCanvasStore,
+        whenBoardOpen: async () => true,
+        getEditor: () => ({}),
+        toolOverrides: {
+          sendImage: vi.fn(async () => true),
+          captureGlance: () => new Promise((resolve) => { resolveGlance = resolve }),
+        },
+      },
+    })
+
+    rig.emit({ type: 'response.created', response: { id: 'resp_look' } })
+    rig.emit({ type: 'output_audio_buffer.started', response_id: 'resp_look' })
+    rig.emit({
+      type: 'response.function_call_arguments.done',
+      response_id: 'resp_look',
+      call_id: 'call_look',
+      name: 'look_at_board',
+      arguments: JSON.stringify({ target: 'view' }),
+    })
+    rig.emit({ type: 'response.done', response: { id: 'resp_look', status: 'completed' } })
+    await Promise.resolve()
+
+    rig.emit({ type: 'output_audio_buffer.stopped', response_id: 'resp_look' })
+    expect(useEmVoice.getState().phase).toBe('thinking')
+    expect(rig.sent.filter((m) => m.type === 'response.create')).toHaveLength(0)
+
+    resolveGlance({ ok: true, dataUrl: 'data:image/jpeg;base64,abc', legend: '[Glance]', shapeCount: 1 })
+    await vi.waitFor(() => expect(rig.sent.filter((m) => m.type === 'response.create')).toHaveLength(1))
+    expect(useEmVoice.getState().phase).toBe('thinking')
+  })
+
+  it('flushes deferred BOARD WORK DONE response.create once output audio finishes', async () => {
+    vi.useFakeTimers()
+    const rig = createFakeTransportRig()
+    let finishWork
+    const streamEmMock = vi.fn(({ onEvent }) => new Promise((resolve) => {
+      finishWork = () => {
+        onEvent({ type: 'content', content: 'Added the research note.' })
+        onEvent({ type: 'done', toolsUsed: ['search_and_create_document'], landedEdit: true })
+        resolve()
+      }
+    }))
+    const fetchMock = vi.fn(async (url) => {
+      if (url === '/api/em/voice/session') return new Response(JSON.stringify({ sdpAnswer: 'v=0', summaryEnabled: false }), { status: 200 })
+      return new Response('{}', { status: 200 })
+    })
+
+    await startEmVoice({
+      surfaceId: 'board-ctx',
+      deps: {
+        fetch: fetchMock,
+        openVoiceWebRtcTransport: rig.openVoiceWebRtcTransport,
+        getCanvasStore: createFakeCanvasStore,
+        whenBoardOpen: async () => true,
+        getEditor: () => ({}),
+        streamEm: streamEmMock,
+      },
+    })
+
+    rig.emit({ type: 'response.created', response: { id: 'resp_work' } })
+    rig.emit({
+      type: 'response.function_call_arguments.done',
+      response_id: 'resp_work',
+      call_id: 'call_work',
+      name: 'work_on_board',
+      arguments: JSON.stringify({ instruction: 'Research Katie Dill.', kind: 'research' }),
+    })
+    rig.emit({ type: 'response.done', response: { id: 'resp_work', status: 'completed' } })
+    await vi.advanceTimersByTimeAsync(100)
+    const beforeCtx = rig.sent.filter((m) => m.type === 'response.create').length
+
+    // Em is currently speaking a preamble while audioPlaying is true and responseActive is false.
+    rig.emit({ type: 'response.created', response: { id: 'resp_chat' } })
+    rig.emit({ type: 'output_audio_buffer.started', response_id: 'resp_chat' })
+    rig.emit({ type: 'response.done', response: { id: 'resp_chat', status: 'completed' } })
+    expect(useEmVoice.getState().phase).toBe('speaking')
+
+    finishWork()
+    await vi.advanceTimersByTimeAsync(20)
+    expect(rig.sent.some((m) => m.item?.content?.[0]?.text?.includes('BOARD WORK DONE'))).toBe(true)
+    expect(rig.sent.filter((m) => m.type === 'response.create')).toHaveLength(beforeCtx)
+
+    rig.emit({ type: 'output_audio_buffer.stopped', response_id: 'resp_chat' })
+    expect(rig.sent.filter((m) => m.type === 'response.create')).toHaveLength(beforeCtx + 1)
+    expect(useEmVoice.getState().phase).toBe('thinking')
   })
 })

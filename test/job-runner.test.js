@@ -270,7 +270,7 @@ describe('local job runner', () => {
 
     release()
     const ready = await waitFor(() => events.find((event) => event.type === 'job_ready'))
-    expect(ready).toMatchObject({ jobId, surfaceId: 'home', title: 'Solar Sails', boardTitle: 'Home', href: '/home', percent: 100 })
+    expect(ready).toMatchObject({ jobId, surfaceId: 'home', title: 'Solar Sails', boardTitle: 'Inbox', href: '/home', percent: 100 })
     // What the job's searches found joins the board's vault record.
     const record = await readResearchRecord(t.vault, 'home')
     expect(record[0]).toMatchObject({ url: 'https://sails.example/light', quote: 'A light sail is pushed by photons from the Sun, with no fuel on board.' })
@@ -288,7 +288,7 @@ describe('local job runner', () => {
     expect(words).toContain('Research by A6')
     expect(words).not.toMatch(/\bMuse\b/)
     const boards = await getJson(started.port, '/api/muse/jobs/ready')
-    expect(boards.body.boards).toEqual([expect.objectContaining({ surfaceId: 'home', count: 1, title: 'Home', href: '/home' })])
+    expect(boards.body.boards).toEqual([expect.objectContaining({ surfaceId: 'home', count: 1, title: 'Inbox', href: '/home' })])
 
     const ack = await postJson(started.port, '/api/muse/jobs/ack', { jobId, appliedOpIds: ops.map((op) => op.opId) })
     expect(ack.body).toEqual({ ok: true, remaining: 0 })
@@ -339,7 +339,7 @@ describe('local job runner', () => {
 
     const second = await serve(t)
     const launch = await getJson(second.port, '/api/muse/jobs/ready?launch=1')
-    expect(launch.body.reminder).toMatchObject({ count: 1, text: '1 result waiting on Home', href: '/home' })
+    expect(launch.body.reminder).toMatchObject({ count: 1, text: '1 result waiting on Inbox', href: '/home' })
     expect(launch.body.boards).toHaveLength(1)
     expect((await getJson(second.port, '/api/muse/jobs/ready?launch=1')).body.reminder).toBeNull()
     await second.close()
@@ -431,7 +431,9 @@ describe('runner helpers', () => {
     expect(describeReminder([
       { jobId: 'a', surfaceId: 'home' },
       { jobId: 'b', surfaceId: 'project-q4' },
-    ], titles).text).toBe('2 results waiting on Home and Q4 plan')
+    ], titles).text).toBe('2 results waiting on Inbox and Q4 plan')
+    expect(describeReminder([{ jobId: 'a', surfaceId: 'home' }], new Map()).text).toBe('1 result waiting on Inbox')
+    expect(describeReminder([{ jobId: 'a', surfaceId: 'home' }], new Map([['home', 'Studio']])).text).toBe('1 result waiting on Studio')
   })
 })
 

@@ -563,6 +563,7 @@ function canvasImageReceipt({ created, result, aspectRatio, mode, inputs, enrich
   const compose = mode !== 'generate'
   return {
     shapeId: created?.id || 'created',
+    confirmed: true,
     url: result.url,
     modelUsed: result.modelUsed,
     aspectRatio,
@@ -640,6 +641,7 @@ function researchDocumentConfig(resolved, title, html) {
 function researchDocumentReceipt({ created, title, resolved, meta, search, html }) {
   return {
     documentId: created?.id || 'created',
+    confirmed: true,
     title,
     mode: meta.mode,
     placement: {

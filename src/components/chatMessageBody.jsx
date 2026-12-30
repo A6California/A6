@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { splitQuote } from '../services/emQuote.js'
 
 const REMARK_PLUGINS = [remarkGfm]
 const VAULT_ASSET_RE = /^\/a6-asset\/[a-f0-9]{64}(\.[a-z0-9]{1,5})?$/
@@ -41,6 +42,15 @@ function EmMarkdown({ children }) {
 export const ChatMessageBody = memo(function ChatMessageBody({ role, text }) {
   const body = String(text || '')
   if (!body) return null
-  if (role === 'user') return <span className="chat-message-text chat-message-text--plain">{body}</span>
+  if (role === 'user') {
+    const { quote, rest } = splitQuote(body)
+    if (!quote) return <span className="chat-message-text chat-message-text--plain">{body}</span>
+    return (
+      <>
+        <span className="chat-message-quote" data-testid="em-message-quote">{quote}</span>
+        {rest && <span className="chat-message-text chat-message-text--plain">{rest}</span>}
+      </>
+    )
+  }
   return <EmMarkdown>{body}</EmMarkdown>
 })

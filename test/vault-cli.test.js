@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { join } from 'node:path'
@@ -14,7 +14,7 @@ import { saveAsset, saveCanvas, loadCanvas, rebuildIndex, openIndex, listCanvase
 import { searchMemoryFts } from '../src/index/db.js'
 import { enqueuePending, replayPending } from '../src/runtime/pending.js'
 import { appDataPaths } from '../src/lib/paths.js'
-import { detectSyncFolder } from '../src/lib/sync-folder.js'
+import { detectSyncFolder, readSyncFolderWarning } from '../src/lib/sync-folder.js'
 import { sampleDocument, tempCtx } from './helpers.js'
 
 const execFileP = promisify(execFile)
@@ -332,6 +332,50 @@ describe('sync folder warning', () => {
     expect(detectSyncFolder('/Users/x/OneDrive/A6')).toBe('onedrive')
     expect(detectSyncFolder('/Users/x/Google Drive/A6')).toBe('google-drive')
     expect(detectSyncFolder('/home/x/Documents/A6')).toBeNull()
+  })
+
+  it('recognizes provider roots and account folders without guessing from Desktop or Documents', () => {
+    expect(detectSyncFolder('/Users/x/Dropbox')).toBe('dropbox')
+    expect(detectSyncFolder('/Users/x/Library/CloudStorage/Dropbox-Personal/A6')).toBe('dropbox')
+    expect(detectSyncFolder('/Users/x/Library/CloudStorage/GoogleDrive-me@example.com/My Drive/A6')).toBe('google-drive')
+    expect(detectSyncFolder('/Users/x/Library/CloudStorage/OneDrive-Team/A6')).toBe('onedrive')
+    expect(detectSyncFolder('C:\\Users\\x\\OneDrive - Team\\A6')).toBe('onedrive')
+    expect(detectSyncFolder('/Users/x/iCloud Drive/Documents/A6')).toBe('icloud')
+    for (const folder of ['Documents', 'Desktop', 'Dropbox-backup', 'OneDrive-old', 'iCloud Drive archive']) {
+      expect(detectSyncFolder(`/Users/x/${folder}/A6`)).toBeNull()
+    }
+  })
+
+  it('only recognizes a reverse iCloud link when the local folder is the same directory', async () => {
+    const t = await tempCtx()
+    try {
+      const ctx = { ...t.ctx, platform: 'darwin' }
+      const cloud = join(t.root, 'Library', 'Mobile Documents', 'com~apple~CloudDocs')
+      await mkdir(join(cloud, 'Documents'), { recursive: true })
+      await mkdir(join(t.root, 'Documents', 'A6'), { recursive: true })
+      await mkdir(join(t.root, 'Desktop', 'A6'), { recursive: true })
+      await symlink(join(t.root, 'Desktop'), join(cloud, 'Desktop'), 'junction')
+      expect(await readSyncFolderWarning(join(t.root, 'Desktop', 'A6'), ctx)).toContain('iCloud Drive')
+      expect(await readSyncFolderWarning(join(t.root, 'Documents', 'A6'), ctx)).toBeNull()
+    } finally {
+      await rm(t.root, { recursive: true, force: true })
+    }
+  })
+
+  it('follows an alias into a reverse-mirrored Documents folder', async () => {
+    const t = await tempCtx()
+    try {
+      const ctx = { ...t.ctx, platform: 'darwin' }
+      const cloud = join(t.root, 'Library', 'Mobile Documents', 'com~apple~CloudDocs')
+      await mkdir(cloud, { recursive: true })
+      await mkdir(join(t.root, 'Documents', 'A6'), { recursive: true })
+      await symlink(join(t.root, 'Documents', 'A6'), join(t.root, 'A6-alias'), 'junction')
+      expect(await readSyncFolderWarning(join(t.root, 'A6-alias'), ctx)).toBeNull()
+      await symlink(join(t.root, 'Documents'), join(cloud, 'Documents'), 'junction')
+      expect(await readSyncFolderWarning(join(t.root, 'A6-alias'), ctx)).toContain('iCloud Drive')
+    } finally {
+      await rm(t.root, { recursive: true, force: true })
+    }
   })
 
   it('surfaces the warning from doctor()', async () => {

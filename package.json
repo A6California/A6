@@ -47,6 +47,7 @@
   "scripts": {
     "dev": "node bin/a6.js serve",
     "build": "vite build",
+    "build:viewer": "vite build -c vite.viewer.config.js",
     "preview": "vite preview",
     "test": "vitest run",
     "test:jobs": "vitest run -c vitest.jobs.config.js",

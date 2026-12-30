@@ -15,6 +15,7 @@ import {
   FAILED_TURN_UNCHANGED_NOTICE,
   failedTurnNotice,
   finalizeFailedTurn,
+  voicePersistHistory,
 } from '../src/runtime/em-turn-finalize.js'
 import { rmTempRoot, tempCtx } from './helpers.js'
 
@@ -317,5 +318,33 @@ describe('finalizeFailedTurn (A6-583)', () => {
       conversationPersisted: true,
       error: 'INTERNAL_BOOM: result?.ids is not iterable',
     })
+  })
+})
+
+describe('voicePersistHistory', () => {
+  it('drops the synthetic user instruction row and stamps Em-only voice labels', () => {
+    const base = [
+      { role: 'user', content: 'Earlier question' },
+      { role: 'assistant', content: 'Earlier answer' },
+    ]
+    const rows = [
+      ...base,
+      { role: 'user', content: 'Internal voice research prompt' },
+      { role: 'assistant', content: 'I added a cited research doc on the right.' },
+    ]
+    const research = voicePersistHistory(rows, { voiceWork: true, voiceWorkKind: 'research' }, base.length)
+    expect(research).toHaveLength(3)
+    expect(research[2]).toEqual({
+      role: 'assistant',
+      content: 'I added a cited research doc on the right.',
+      fromVoice: true,
+      workLabel: 'From voice · Research',
+    })
+
+    const build = voicePersistHistory(rows, { voiceWork: true, voiceWorkKind: 'build' }, base.length)
+    expect(build[2].workLabel).toBe('From voice · Board edit')
+
+    const normal = voicePersistHistory(rows, { voiceWork: false, voiceWorkKind: '' }, base.length)
+    expect(normal).toEqual(rows)
   })
 })

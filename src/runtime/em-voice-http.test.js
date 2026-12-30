@@ -1,7 +1,16 @@
+import { existsSync } from 'node:fs'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { rmTempRoot, tempCtx } from '../../test/helpers.js'
+import { appDataPaths } from '../lib/paths.js'
+import { writeAdminDevConfig } from './admin-dev.js'
+import { setBetaTester } from './beta-tester.js'
+import { shouldPersistVoiceWork } from './em-turn-finalize.js'
+import { buildVoiceWorkSystemMessage } from './em-turn-setup.js'
 import { handleEmVoiceApi } from './em-voice-http.js'
+import { buildEmVoiceInstructions } from './em-voice-prompt.js'
 import { setExperimentalSettings } from './experimental-settings.js'
 import { saveModelKeys } from './keys.js'
 import { readRecentVoiceGists } from './voice-gist.js'
@@ -244,5 +253,99 @@ describe('em-voice-http', () => {
     const turnsRes = mockRes()
     const handled = await handleEmVoiceApi(mockReq('POST', '/api/em/voice/turns', { surfaceId: 'home', turns: [] }), turnsRes, t.vault, t.ctx)
     expect(handled).toBe(false)
+  })
+
+  it('writes local sanitized voice-call traces only when beta tester mode is enabled and builds headless voice-worker instructions', async () => {
+    const t = await tempCtx()
+    clean.push(() => rmTempRoot(t.root))
+    await setExperimentalSettings(t.vault, { voiceMode: true }, t.ctx)
+    const tracesDir = appDataPaths(t.vault, t.ctx.env, t.ctx.platform).traces
+
+    // Off by default: no voice-call trace written.
+    const offRes = mockRes()
+    await handleEmVoiceApi(mockReq('POST', '/api/em/voice/summary', {
+      surfaceId: 'daily-2026-12-26',
+      model: 'gpt-realtime-2.1-mini',
+      voice: 'marin',
+      turns: [{ role: 'user', text: 'Research Katie Dill' }, { role: 'assistant', text: 'On it.' }],
+      workEvents: [{ kind: 'research', landedEdit: false, toolsUsed: ['web_search'], apiKey: 'sk-should-drop' }],
+    }), offRes, t.vault, t.ctx)
+    expect(offRes.out.status).toBe(200)
+    expect(existsSync(tracesDir)).toBe(false)
+
+    // With beta tester mode enabled: sanitized local voice-call-*.json written to app-data traces/.
+    await setBetaTester(t.vault, true, t.ctx)
+    const onRes = mockRes()
+    await handleEmVoiceApi(mockReq('POST', '/api/em/voice/summary', {
+      surfaceId: 'daily-2026-12-26',
+      model: 'gpt-realtime-2.1-mini',
+      voice: 'marin',
+      durationSec: 45,
+      estimatedCostUsd: 0.02,
+      turns: [{ role: 'user', text: 'Research Katie Dill' }, { role: 'assistant', text: 'Found three sources.' }],
+      workEvents: [{ kind: 'research', landedEdit: false, toolsUsed: ['web_search'], apiKey: 'sk-should-drop' }],
+    }), onRes, t.vault, t.ctx)
+    expect(onRes.out.status).toBe(200)
+
+    const files = (await readdir(tracesDir)).filter((name) => name.startsWith('voice-call-') && name.endsWith('.json'))
+    expect(files).toHaveLength(1)
+    const saved = JSON.parse(await readFile(join(tracesDir, files[0]), 'utf8'))
+    expect(saved).toMatchObject({
+      v: 1,
+      kind: 'voice-call',
+      surfaceId: 'daily-2026-12-26',
+      model: 'gpt-realtime-2.1-mini',
+      voice: 'marin',
+      durationSec: 45,
+      estimatedCostUsd: 0.02,
+    })
+    expect(saved.turns).toHaveLength(2)
+    expect(saved.workEvents[0].toolsUsed).toEqual(['web_search'])
+    expect(saved.workEvents[0].apiKey).toBeUndefined()
+
+    const researchMsg = buildVoiceWorkSystemMessage('research', {
+      turns: [{ role: 'user', text: 'Look up Katie Dill talks' }, { role: 'assistant', text: 'On it.' }],
+      workOutputs: [{ kind: 'research', landedEdit: false, instruction: 'Katie Dill talks', reply: 'Found 3 interviews.' }],
+    })
+    expect(researchMsg.role).toBe('system')
+    expect(researchMsg.content).toContain('Fast spoken back-and-forth stays ephemeral')
+    expect(researchMsg.content).toContain('Skip round-1 planning preambles')
+    expect(researchMsg.content).toContain('search_and_create_document')
+    expect(researchMsg.content).toContain('This task is research')
+    expect(researchMsg.content).toContain('Recent live voice context (ephemeral — not written to sidebar)')
+    expect(researchMsg.content).toContain('Look up Katie Dill talks')
+    expect(researchMsg.content).toContain('Found 3 interviews.')
+
+    expect(shouldPersistVoiceWork({ voiceWork: false, voiceWorkKind: 'quick_edit', landedEdit: true, stopped: false, ok: true })).toBe(true)
+    expect(shouldPersistVoiceWork({ voiceWork: true, voiceWorkKind: 'quick_edit', landedEdit: true, stopped: false, ok: true })).toBe(false)
+    expect(shouldPersistVoiceWork({ voiceWork: true, voiceWorkKind: 'quick_edit', landedEdit: false, stopped: false, ok: true })).toBe(true)
+    expect(shouldPersistVoiceWork({ voiceWork: true, voiceWorkKind: 'quick_edit', landedEdit: true, stopped: true, ok: true })).toBe(true)
+    expect(shouldPersistVoiceWork({ voiceWork: true, voiceWorkKind: 'quick_edit', landedEdit: true, stopped: false, ok: false })).toBe(true)
+    expect(shouldPersistVoiceWork({ voiceWork: true, voiceWorkKind: 'research', landedEdit: true, stopped: false, ok: true })).toBe(true)
+    expect(shouldPersistVoiceWork({ voiceWork: true, voiceWorkKind: 'build', landedEdit: true, stopped: false, ok: true })).toBe(true)
+
+    const voicePrompt = buildEmVoiceInstructions({ boardTitle: 'Dec 26', userName: 'Espen' })
+    expect(voicePrompt).toContain('Own every edit and research output on the board in first person')
+    expect(voicePrompt).toContain('never refer to a separate "worker"')
+    expect(voicePrompt).not.toContain('the canvas worker already reads')
+    expect(voicePrompt).not.toContain('ask the worker to place')
+
+    // Local voice-call-*.json is also written when Admin Dev is on, even with beta tester off.
+    const adminT = await tempCtx()
+    clean.push(() => rmTempRoot(adminT.root))
+    await setExperimentalSettings(adminT.vault, { voiceMode: true }, adminT.ctx)
+    await writeAdminDevConfig({ enabled: true }, adminT.ctx)
+    const adminRes = mockRes()
+    await handleEmVoiceApi(mockReq('POST', '/api/em/voice/summary', {
+      surfaceId: 'daily-2026-12-26',
+      model: 'gpt-realtime-2.1-mini',
+      voice: 'marin',
+      turns: [{ role: 'user', text: 'Add stickies' }, { role: 'assistant', text: 'I added five stickies on the right.' }],
+      workEvents: [{ kind: 'build', landedEdit: true, toolsUsed: ['change_board'] }],
+    }), adminRes, adminT.vault, adminT.ctx)
+    expect(adminRes.out.status).toBe(200)
+    const adminTracesDir = appDataPaths(adminT.vault, adminT.ctx.env, adminT.ctx.platform).traces
+    const adminFiles = (await readdir(adminTracesDir)).filter((name) => name.startsWith('voice-call-') && name.endsWith('.json'))
+    expect(adminFiles).toHaveLength(1)
   })
 })

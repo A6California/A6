@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { DEFAULT_REALTIME_MODEL, shouldRequestVoiceToolFollowUp } from '../../shared/voiceModels.js'
+import { DEFAULT_REALTIME_MODEL, shouldRequestVoiceToolFollowUp, voiceWorkRecordLabel } from '../../shared/voiceModels.js'
 import { estimateRealtimeUsageUsd } from '../../shared/voiceCost.js'
 import { cancel as cancelDictation, useDictation } from '../dictation/controller.js'
 import { useCanvasStore } from '../canvas-engine/core/store.js'
@@ -8,7 +8,7 @@ import { whenBoardOpen } from './emTurnBoard.js'
 import { closeAllActiveVoiceTransports, openVoiceWebRtcTransport, voiceMicErrorMessage } from './emVoiceAudio.js'
 import { startVoiceContextSync } from './emVoiceContextSync.js'
 import { executeVoiceTool } from './emVoiceTools.js'
-import { modelChatHistory, readLocalConversation } from './museConversationSession.js'
+import { modelChatHistory, readLocalConversation, writeLocalConversation } from './museConversationSession.js'
 import { answerApproval, collectCanvasContext, stopEmTurn, streamEm } from './museLocalClient.js'
 import { notesForEm } from './notesPane.js'
 
@@ -20,6 +20,11 @@ const ECHO_LEVEL_THRESHOLD = 0.2
 const ECHO_HIT_THRESHOLD = 3
 const QUICK_EDIT_SILENT_WINDOW_MS = 15000
 const SLOW_WORK_NOTE_MS = 12000
+const SLOW_WORK_REPEAT_MS = 30000
+const MAX_SLOW_WORK_TICKS = 5
+const MAX_WORK_OUTPUTS = 6
+const DEFAULT_WORK_SUMMARY_CHARS = 600
+const RESEARCH_WORK_SUMMARY_CHARS = 1600
 
 function readStoredBool(key, fallback) {
   try {
@@ -275,8 +280,7 @@ function canRespondToContext(session) {
     && !session.responseActive
     && !session.audioPlaying
     && !session.userSpeaking
-    && session.activeTools === 0
-    && get().phase !== 'speaking',
+    && session.activeTools === 0,
   )
 }
 
@@ -369,10 +373,27 @@ function recordVoiceApprovalRequest(controller, event, state) {
   )
 }
 
+function applyDoneEvent(event, state) {
+  if (event.stopped) state.stopped = true
+  if (Array.isArray(event.toolsUsed)) state.toolsUsed = event.toolsUsed
+  if (typeof event.landedEdit === 'boolean') state.landedEdit = event.landedEdit
+  if (typeof event.conversationPersisted === 'boolean') state.conversationPersisted = event.conversationPersisted
+  return true
+}
+
 function applySimpleStreamEvent(event, state) {
-  if (event.type === 'content' && event.content) { state.reply += event.content; return true }
-  if (event.type === 'content_set') { state.reply = String(event.content || ''); return true }
-  if (event.type === 'done' && event.stopped) { state.stopped = true; return true }
+  if (event.type === 'content' && event.content) {
+    state.reply += event.content
+    state.roundReply += event.content
+    return true
+  }
+  if (event.type === 'content_set') {
+    const next = String(event.content || '')
+    state.reply = next
+    state.roundReply = next
+    return true
+  }
+  if (event.type === 'done') return applyDoneEvent(event, state)
   if (event.type === 'error' && event.message) { state.error = event.message; return true }
   return false
 }
@@ -380,7 +401,12 @@ function applySimpleStreamEvent(event, state) {
 function handleBoardStreamEvent(controller, event, state) {
   if (!isCurrentWork(controller)) return
   if (applySimpleStreamEvent(event, state)) return
+  if (event.type === 'action_request') {
+    state.roundReply = ''
+    return
+  }
   if (event.type === 'thinking' && event.text) {
+    state.roundReply = ''
     state.lastActivity = event.text
     set({ boardWork: { ...get().boardWork, activity: event.text } })
     return
@@ -402,9 +428,9 @@ function clearActiveWorkHandle(controller, workState) {
   }
 }
 
-function compactWorkSummary(text) {
+function compactWorkSummary(text, maxChars = DEFAULT_WORK_SUMMARY_CHARS) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim()
-  return clean.length > 220 ? `${clean.slice(0, 219)}…` : clean
+  return clean.length > maxChars ? `${clean.slice(0, maxChars - 1)}…` : clean
 }
 
 function getBoardWorkStatus() {
@@ -421,7 +447,8 @@ function getBoardWorkStatus() {
 
 function shouldSpeakBoardWorkCompletion(workState) {
   if (workState.error || workState.stopped) return true
-  if (/\blocked\b/i.test(String(workState.reply || ''))) return true
+  if (/\blocked\b/i.test(String(workState.roundReply || workState.reply || ''))) return true
+  if (workState.landedEdit === false) return true
   return !(workState.kind === 'quick_edit' && Date.now() - workState.startedAt < QUICK_EDIT_SILENT_WINDOW_MS)
 }
 
@@ -435,27 +462,108 @@ function boardLabelSuffix(workState, session) {
     : ''
 }
 
+function formatWorkDoneTag(workState, scope) {
+  if (workState.landedEdit === true) return `BOARD WORK DONE${scope} — LANDED ON BOARD, FINISHED, NOTHING RUNNING NOW`
+  if (workState.landedEdit === false) return `BOARD WORK DONE${scope} — TEXT ONLY (NO BOARD CHANGES MADE), FINISHED, NOTHING RUNNING NOW`
+  return `BOARD WORK DONE${scope} — FINISHED, NOTHING RUNNING NOW`
+}
+
+function recordSessionWorkOutput(session, workState, finalReply) {
+  if (!session || workState.error || workState.stopped || !finalReply) return
+  const entry = {
+    instruction: compactWorkSummary(workState.instruction, 240),
+    kind: workState.kind,
+    landedEdit: workState.landedEdit,
+    toolsUsed: Array.isArray(workState.toolsUsed) ? workState.toolsUsed : [],
+    elapsedMs: Math.max(0, Date.now() - workState.startedAt),
+    reply: compactWorkSummary(finalReply, 1200),
+    at: Date.now(),
+  }
+  session.workOutputs = [...(session.workOutputs || []), entry].slice(-MAX_WORK_OUTPUTS)
+}
+
+function readDurableBoardHistory(surfaceId) {
+  return modelChatHistory(readLocalConversation(surfaceId))
+}
+
+function buildVoiceCallContext(session) {
+  const turns = visibleTurns(session?.turns).slice(-10).map(({ role, text }) => ({ role, text }))
+  const workOutputs = (session?.workOutputs || []).slice(-2)
+  return turns.length || workOutputs.length ? { turns, workOutputs } : null
+}
+
+function syncPersistedVoiceWorkToThread(workState, finalReply) {
+  if (workState?.conversationPersisted !== true || !workState.originSurfaceId || !finalReply) return
+  const surfaceId = workState.originSurfaceId
+  const existing = readLocalConversation(surfaceId).filter((row) => row?.meetGreet !== true && row?.greeting !== true)
+  const next = [
+    ...existing,
+    {
+      role: 'assistant',
+      content: finalReply,
+      at: Date.now(),
+      fromVoice: true,
+      workLabel: voiceWorkRecordLabel(workState.kind),
+    },
+  ]
+  writeLocalConversation(surfaceId, next)
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('a6:em-conversation-updated', { detail: { surfaceId } }))
+  }
+}
+
+function scheduleSlowWorkTimer(controller, workState, delayMs) {
+  clearTimeout(workState.slowTimer)
+  if (workState.slowTicks >= MAX_SLOW_WORK_TICKS) {
+    workState.slowTimer = null
+    return
+  }
+  workState.slowTimer = setTimeout(() => {
+    workState.slowTimer = null
+    const live = liveWorkSession(controller)
+    if (!live) return
+    workState.slowTicks += 1
+    const elapsedSec = Math.max(1, Math.round((Date.now() - workState.startedAt) / 1000))
+    const label = compactWorkSummary(workState.instruction, 90)
+    sendContextNote(
+      live,
+      `[BOARD WORK STILL RUNNING] Still working on "${label}" (${elapsedSec}s elapsed; ${workState.lastActivity}). It has NOT landed on the board yet.`,
+    )
+    scheduleSlowWorkTimer(controller, workState, Math.max(Number(delayMs) || 0, SLOW_WORK_REPEAT_MS))
+  }, delayMs)
+}
+
+function resolveWorkRawSummary(workState, finalReply) {
+  if (workState.error) return workState.error
+  if (workState.stopped) return 'Stopped before finishing.'
+  return finalReply || 'Completed without board changes.'
+}
+
+function buildWorkCompletionNote(workState, session, summary) {
+  const scope = boardLabelSuffix(workState, session)
+  if (workState.error || workState.stopped) return `[BOARD WORK ISSUE${scope}] ${summary}`
+  return `[${formatWorkDoneTag(workState, scope)}] ${summary} (Your board work is finished and nothing is running now. Own what you put down or found in first person ("I added…", "I pulled…") in 1–2 short, matter-of-fact sentences — include the core takeaway or any gap plainly. Never speak like an outside observer of what dropped on the board, and NEVER say it is still running. If the person clarifies or asks to continue, call work_on_board again.)`
+}
+
 function finishBoardWorkSuccess(controller, workState) {
   const isCurrent = isCurrentWork(controller)
   const session = liveWorkSession(controller)
-  const raw = workState.error
-    ? workState.error
-    : workState.stopped
-      ? 'Stopped before finishing.'
-      : (workState.reply.trim() || 'Completed without board changes.')
-  const summary = compactWorkSummary(raw)
+  const finalReply = workState.roundReply.trim() || workState.reply.trim()
+  const raw = resolveWorkRawSummary(workState, finalReply)
+  const maxChars = workState.landedEdit === false || workState.kind === 'research'
+    ? RESEARCH_WORK_SUMMARY_CHARS
+    : DEFAULT_WORK_SUMMARY_CHARS
+  const summary = compactWorkSummary(raw, maxChars)
+  recordSessionWorkOutput(session, workState, finalReply)
+  syncPersistedVoiceWorkToThread(workState, finalReply)
   clearActiveWorkHandle(controller, workState)
   if (isCurrent) {
     set({ boardWork: null })
     if (session && workState.inBackground) {
-      const scope = boardLabelSuffix(workState, session)
-      const note = workState.error || workState.stopped
-        ? `[BOARD WORK ISSUE${scope}] ${summary}`
-        : `[BOARD WORK DONE${scope} — WORKER STOPPED, NOTHING RUNNING NOW] ${summary} (The background worker has finished and stopped; nothing is running now. Relay what happened plainly in one short thought — NEVER say it is still running. If the person clarifies or asks to continue, call work_on_board again.)`
-      sendContextNote(session, note, { respond: shouldSpeakBoardWorkCompletion(workState) })
+      sendContextNote(session, buildWorkCompletionNote(workState, session, summary), { respond: shouldSpeakBoardWorkCompletion(workState) })
     }
   }
-  return { ok: !workState.error && !workState.stopped, stopped: Boolean(workState.stopped), summary: raw }
+  return { ok: !workState.error && !workState.stopped, stopped: Boolean(workState.stopped), landedEdit: workState.landedEdit, toolsUsed: workState.toolsUsed, summary: raw }
 }
 
 function finishBoardWorkError(controller, workState, err) {
@@ -486,32 +594,29 @@ function startBoardWorkForVoice(session, instruction, { kind = 'build' } = {}) {
   const workState = {
     instruction,
     reply: '',
+    roundReply: '',
     lastActivity: 'Working on the board…',
     error: '',
     stopped: false,
+    toolsUsed: [],
+    landedEdit: null,
+    conversationPersisted: false,
     approval: null,
     inBackground: false,
     kind,
     originSurfaceId: surfaceId,
     startedAt: Date.now(),
     slowTimer: null,
+    slowTicks: 0,
   }
-  workState.slowTimer = setTimeout(() => {
-    const live = liveWorkSession(controller)
-    if (!live) return
-    const elapsedSec = Math.max(1, Math.round((Date.now() - workState.startedAt) / 1000))
-    const label = compactWorkSummary(instruction).slice(0, 90)
-    sendContextNote(
-      live,
-      `[BOARD WORK STILL RUNNING] Still working on "${label}" (${elapsedSec}s elapsed; ${workState.lastActivity}). It has NOT landed on the board yet.`,
-    )
-  }, slowMs)
+  scheduleSlowWorkTimer(controller, workState, slowMs)
   activeBoardWork = { controller, state: workState, session }
   set({ boardWork: { surfaceId, instruction, activity: workState.lastActivity, approval: null } })
 
   const runStream = session.deps.streamEm || streamEm
   const readNotes = session.deps.notesForEm || notesForEm
-  const history = modelChatHistory(readLocalConversation(surfaceId))
+  const history = readDurableBoardHistory(surfaceId)
+  const voiceContext = buildVoiceCallContext(session)
   return runStream({
     message: instruction,
     chatHistory: history,
@@ -519,6 +624,8 @@ function startBoardWorkForVoice(session, instruction, { kind = 'build' } = {}) {
     canvasId,
     notes: readNotes(),
     voiceWork: true,
+    voiceWorkKind: kind,
+    ...(voiceContext ? { voiceContext } : {}),
     signal: controller.signal,
     onEvent: (ev) => handleBoardStreamEvent(controller, ev, workState),
   })
@@ -571,16 +678,22 @@ export function stopVoiceBoardWork(session = activeSession) {
   return true
 }
 
+function sendFollowUpResponse(session) {
+  const sent = Boolean(session.transport?.send({ type: 'response.create' }))
+  if (sent) set({ phase: 'thinking' })
+  return sent
+}
+
 function flushPendingResponses(session) {
   if (!canRespondToContext(session)) return false
   if (session.pendingToolResponse) {
     session.pendingToolResponse = false
     session.pendingContextResponse = false
-    return Boolean(session.transport?.send({ type: 'response.create' }))
+    return sendFollowUpResponse(session)
   }
   if (session.pendingContextResponse) {
     session.pendingContextResponse = false
-    return Boolean(session.transport?.send({ type: 'response.create' }))
+    return sendFollowUpResponse(session)
   }
   return false
 }
@@ -707,7 +820,9 @@ function finalizeEmTranscript(session, event) {
 function maybeEnterListening(session) {
   if (!session.closed && !session.audioPlaying && !session.responseActive && session.activeTools === 0 && get().phase !== 'idle') {
     set({ phase: 'listening' })
+    return true
   }
+  return false
 }
 
 function handleAudioOutputStopped(session, event) {
@@ -716,7 +831,8 @@ function handleAudioOutputStopped(session, event) {
   if (eventResp && expected && eventResp !== expected) return
   session.audioPlaying = false
   session.audioResponseId = ''
-  if (!flushPendingResponses(session)) maybeEnterListening(session)
+  if (flushPendingResponses(session)) return
+  if (!maybeEnterListening(session) && get().phase === 'speaking') set({ phase: 'thinking' })
 }
 
 function handleAudioOutputCleared(session, event) {
@@ -957,15 +1073,27 @@ function buildReadySummaryObject(summaryId, data, meta) {
   }
 }
 
+function buildCallSummaryPayload(session, meta) {
+  return {
+    surfaceId: meta.surfaceId,
+    turns: meta.turns.map(({ role, text }) => ({ role, text })),
+    boardsVisited: [...session.boardsVisited.values()].filter(Boolean),
+    durationSec: meta.durationSec,
+    estimatedCostUsd: meta.estimatedCostUsd,
+    model: session.model || '',
+    voice: session.voice || '',
+    workEvents: session.workOutputs || [],
+  }
+}
+
 async function requestCallEndSummary(session, meta) {
-  const { summaryId, surfaceId, durationSec, estimatedCostUsd, turns } = meta
+  const { summaryId } = meta
   const fetchImpl = session.deps.fetch || globalThis.fetch
   if (typeof fetchImpl !== 'function') return
-  const visited = [...session.boardsVisited.values()].filter(Boolean)
   const res = await fetchImpl('/api/em/voice/summary', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ surfaceId, turns: turns.map(({ role, text }) => ({ role, text })), boardsVisited: visited, durationSec, estimatedCostUsd }),
+    body: JSON.stringify(buildCallSummaryPayload(session, meta)),
   }).catch(() => null)
   if (activeSession !== null || get().summary?.id !== summaryId) return
   if (!res?.ok) { set({ summary: null }); return }
@@ -1052,10 +1180,12 @@ function createVoiceSessionRecord({ location, activeSurface, deps }) {
     turnHadSpeech: false,
     seenItems: new Set(),
     turns: [],
+    workOutputs: [],
     boardsVisited: new Map(activeSurface ? [[activeSurface, activeSurface]] : []),
     startedAt: Date.now(),
     costUsd: 0,
     model: DEFAULT_REALTIME_MODEL,
+    voice: '',
     summaryEnabled: true,
     echoHits: 0,
     lastEchoHitAt: 0,
@@ -1139,6 +1269,7 @@ function applyTransportMeta(session, transport) {
   const meta = transport?.meta || {}
   session.transport = transport
   session.model = meta.model || DEFAULT_REALTIME_MODEL
+  session.voice = meta.voice || ''
   if (typeof meta.summaryEnabled === 'boolean') session.summaryEnabled = meta.summaryEnabled
   transport?.setMuted?.(get().muted)
   set({ model: session.model, voice: meta.voice || '' })

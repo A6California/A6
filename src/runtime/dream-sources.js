@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { displayInboxTitle } from '../lib/home-board.js'
 import { canvasFile, vaultPaths } from '../lib/paths.js'
 import { parseProductCanvasId } from '../lib/canvas-id.js'
 import { listMemory, readJsonl } from '../vault/memory.js'
+import { readBoardTitle } from './board-title.js'
 import { longDay } from './dream-days.js'
 import { previewUserText, readTurnJournal } from './turn-journal.js'
 import { shapeText } from './workspace-search.js'
@@ -50,11 +52,16 @@ function messageText(content) {
   return ''
 }
 
-export function boardLabel(surfaceId) {
-  if (surfaceId === 'home') return 'Home board'
+export function boardLabel(surfaceId, homeTitle) {
+  if (surfaceId === 'home') return displayInboxTitle(homeTitle)
   if (String(surfaceId).startsWith('daily-')) return `Daily board ${surfaceId.slice(6)}`
   if (String(surfaceId).startsWith('project-')) return `Project board "${surfaceId.slice(8)}"`
   return `Board "${surfaceId}"`
+}
+
+async function resolveHomeTitle(vaultRoot, surfaces, ctx) {
+  if (!surfaces.includes('home')) return null
+  return readBoardTitle(vaultRoot, 'home', ctx).catch(() => null)
 }
 
 /**
@@ -145,6 +152,7 @@ export async function gatherDay({ vaultRoot, ctx = {}, day, timeZone, localDayOf
     .map(([surface]) => surface)
   if (!surfaces.includes(dailySurface)) surfaces.push(dailySurface)
 
+  const homeTitle = await resolveHomeTitle(vaultRoot, surfaces, ctx)
   const sections = []
   let chats = 0
   let boards = 0
@@ -170,7 +178,7 @@ export async function gatherDay({ vaultRoot, ctx = {}, day, timeZone, localDayOf
     boards += 1
     chats += exchanges.length
     boardChanges += changes.changes
-    const head = [`### ${boardLabel(surface)} [board: ${surface}]`, exchanges.length ? `${exchanges.length} exchange(s) with Em` : null, changes.text || null]
+    const head = [`### ${boardLabel(surface, homeTitle)} [board: ${surface}]`, exchanges.length ? `${exchanges.length} exchange(s) with Em` : null, changes.text || null]
       .filter(Boolean).join(' — ')
     const lines = exchanges.map(({ user, em }) => [
       `You: ${clip(user, USER_CHARS)}`,

@@ -197,11 +197,11 @@ test('research runs as a checklist step, arrives with a badge and a line, and la
   await expect(badge).toHaveAttribute('data-state', 'attention')
   await expect(page.getByTestId('sidebar-home').getByTestId('sidebar-ready-badge')).toBeVisible()
   const line = page.getByTestId('em-job-arrival')
-  await expect(line).toHaveText(/Your research on “Solar Sails” is ready on Home\./)
+  await expect(line).toHaveText(/Your research on “Solar Sails” is ready on Inbox\./)
   expect(state.acks).toEqual([])
   await shot(page, 'research-ready-badge-and-line')
 
-  // Open: the Home board loads, the window places the report, acks, and marks the board.
+  // Open: the Inbox board loads, the window places the report, acks, and marks the board.
   await page.getByTestId('em-job-open').click()
   await page.waitForURL('**/home')
   await expect.poll(() => state.acks.length).toBe(1)

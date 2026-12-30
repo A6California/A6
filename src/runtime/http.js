@@ -1,4 +1,5 @@
 import { parseProductCanvasId } from '../lib/canvas-id.js'
+import { readSyncFolderWarning } from '../lib/sync-folder.js'
 import { packageInfo } from '../lib/package-info.js'
 import { loadCanvas, saveAsset } from '../storage/store.js'
 import { loadProfile, saveProfile } from '../storage/profile.js'
@@ -39,6 +40,7 @@ async function handleHealth({ res, vaultRoot, ctx }) {
   send(res, 200, {
     ok: true,
     vault: vaultRoot,
+    syncFolderWarning: await readSyncFolderWarning(vaultRoot, ctx),
     version: packageInfo().version,
     muse: muse.muse,
     ...muse,
@@ -110,6 +112,10 @@ const DELEGATED_ROUTES = [
   {
     match: (path) => path.startsWith('/api/em/voice/'),
     run: async (req, res, vaultRoot, ctx) => (await import('./em-voice-http.js')).handleEmVoiceApi(req, res, vaultRoot, ctx),
+  },
+  {
+    match: (path) => path.startsWith('/api/admin-dev/'),
+    run: async (req, res, vaultRoot, ctx) => (await import('./admin-dev-http.js')).handleAdminDevApi(req, res, vaultRoot, ctx),
   },
 ]
 

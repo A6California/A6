@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { parseJsonReply } from '../../server/agent-v2/memory/extractionParse.js'
+import { displayInboxTitle } from '../lib/home-board.js'
 import { machineTimeZone } from '../vault/schedules.js'
 import {
   listDreamNoteKeys,
   readDreamNote,
   writeDreamNote,
 } from '../vault/dream-notes.js'
+import { readBoardTitle } from './board-title.js'
 import { closedDays, DREAM_MAX_FAILURES, dueDays, dueWeeks, localDay, longDay, shortDay, weekDays, weekTitle } from './dream-days.js'
 import { gatherDay } from './dream-sources.js'
 import { rebuildWorkspaceIndex } from './dream-workspace-index.js'
@@ -163,34 +165,53 @@ function boardHref(board) {
   return null
 }
 
-function boardName(board) {
-  if (board === 'home') return 'Home'
+function boardName(board, homeTitle) {
+  if (board === 'home') return displayInboxTitle(homeTitle)
   if (board.startsWith('daily-')) return `${shortDay(board.slice(6))} board`
   return board.slice(8)
 }
 
-/** A link's short name: the board for an A6 link, the site for a web link. */
-function linkName(link) {
+function a6PathLabel(pathname, homeTitle) {
+  const project = pathname.match(/^\/project\/([^/]+)/)
+  if (project) return decodeURIComponent(project[1])
+  const daily = pathname.match(/^\/canvas\/(\d{4}-\d{2}-\d{2})/)
+  if (daily) return `${shortDay(daily[1])} board`
+  if (pathname === '/home') return displayInboxTitle(homeTitle)
+  return null
+}
+
+function isA6LocalOrigin(url, origin) {
+  if (!origin) return false
   try {
-    const url = new URL(link)
-    const project = url.pathname.match(/^\/project\/([^/]+)/)
-    if (project) return decodeURIComponent(project[1])
-    const daily = url.pathname.match(/^\/canvas\/(\d{4}-\d{2}-\d{2})/)
-    if (daily) return `${shortDay(daily[1])} board`
-    if (url.pathname === '/home') return 'Home'
-    return url.hostname.replace(/^www\./, '')
+    return url.origin === new URL(origin).origin
+  } catch {
+    return false
+  }
+}
+
+/** A link's short name: the board for an A6 link, the site for a web link. */
+function linkName(link, { origin = runtimeOrigin(), homeTitle } = {}) {
+  const raw = String(link || '').trim()
+  const isRelative = raw.startsWith('/') && !raw.startsWith('//')
+  try {
+    const url = new URL(raw, origin || 'http://127.0.0.1:7340')
+    if (isRelative || isA6LocalOrigin(url, origin)) {
+      const board = a6PathLabel(url.pathname, homeTitle)
+      if (board) return board
+    }
+    return isRelative ? 'link' : url.hostname.replace(/^www\./, '')
   } catch {
     return 'link'
   }
 }
 
 /** `text · [board](url) · [site](url)` — the text first, then where to find it. */
-export function renderDetail(detail, { origin = runtimeOrigin() } = {}) {
+export function renderDetail(detail, { origin = runtimeOrigin(), homeTitle } = {}) {
   const parts = [detail.text]
   if (detail.day) parts.push(shortDay(detail.day))
   const href = detail.board ? boardHref(detail.board) : null
-  if (href) parts.push(`[${boardName(detail.board)}](${origin}${href})`)
-  if (detail.link) parts.push(`[${linkName(detail.link)}](${detail.link})`)
+  if (href) parts.push(`[${boardName(detail.board, homeTitle)}](${origin}${href})`)
+  if (detail.link) parts.push(`[${linkName(detail.link, { origin, homeTitle })}](${detail.link})`)
   return parts.join(' · ')
 }
 
@@ -315,7 +336,11 @@ export function createDreamer({
   }
 
   const reasonOf = (error) => (error?.name === 'AbortError' || error?.name === 'TimeoutError' ? 'timeout' : 'exception')
-  const options = { origin: runtimeOrigin(env) }
+  const origin = runtimeOrigin(env)
+  async function renderOptions() {
+    const homeTitle = await readBoardTitle(vaultRoot, 'home', ctx).catch(() => null)
+    return { origin, homeTitle }
+  }
 
   /**
    * One model call for a note, nothing written. Returns `{ status: 'ok', value }`,
@@ -342,7 +367,7 @@ export function createDreamer({
     const gathered = await gatherDay({ vaultRoot, ctx, day, timeZone, localDayOf, journal })
     if (gathered.empty) return { status: 'empty', gathered, spend: null }
     const result = await compose({ target, system: DAILY_PROMPT, user: gathered.text, normalize: normalizeDaily })
-    return { ...result, gathered, body: result.value ? renderDailyBody(day, result.value, options) : null }
+    return { ...result, gathered, body: result.value ? renderDailyBody(day, result.value, await renderOptions()) : null }
   }
 
   function weekInput(week, notes) {
@@ -354,7 +379,7 @@ export function createDreamer({
     if (!notes.length) return { status: 'empty', spend: null, input: '' }
     const input = weekInput(week, notes)
     const result = await compose({ target, system: WEEKLY_PROMPT, user: input, normalize: normalizeWeekly })
-    return { ...result, input, body: result.value ? renderWeeklyBody(week, result.value, options) : null }
+    return { ...result, input, body: result.value ? renderWeeklyBody(week, result.value, await renderOptions()) : null }
   }
 
   async function dreamDay(day, { target, journal, previous }) {

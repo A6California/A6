@@ -285,6 +285,7 @@ describe('local create_canvas_image', () => {
     })
 
     expect(result.shapeId).toBe('image-local')
+    expect(result.confirmed).toBe(true)
     expect(result.url).toMatch(/^a6-asset:\/\/[a-f0-9]{64}$/)
     expect(bridge.sent()).toMatchObject({ actionType: 'create', params: { type: 'image', config: { src: result.url } } })
     expect((await readAsset(vaultRoot, result.url.slice('a6-asset://'.length))).bytes).toEqual(bytes)

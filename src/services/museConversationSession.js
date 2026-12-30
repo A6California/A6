@@ -96,9 +96,19 @@ function modelMetaOf(message) {
   }
 }
 
+/** Local/thread metadata for assistant rows created by voice-delegated board work. */
+function voiceRowMetaOf(message) {
+  if (message?.role !== 'assistant') return {}
+  const label = typeof message.workLabel === 'string' ? message.workLabel.trim().slice(0, 80) : ''
+  return {
+    ...(message.fromVoice === true ? { fromVoice: true } : {}),
+    ...(label ? { workLabel: label } : {}),
+  }
+}
+
 /** The optional fields one row keeps: glance line, trail, turn time, sent time, reactions, cut off, intro flag. */
 function rowExtras(message, traces) {
-  const extras = { ...modelMetaOf(message) }
+  const extras = { ...modelMetaOf(message), ...voiceRowMetaOf(message) }
   // What Em looked at on this turn, as one line (never the picture).
   if (message.role === 'user' && typeof message.looked === 'string' && message.looked.startsWith('(looked at: ')) extras.looked = message.looked.slice(0, 160)
   if (traces.length) extras.traces = traces
@@ -141,6 +151,7 @@ export function toPanelMessages(messages) {
     role: message.role,
     content: message.content,
     ...modelMetaOf(message),
+    ...voiceRowMetaOf(message),
     ...(message.looked ? { looked: message.looked } : {}),
     ...(message.traces?.length ? { traces: message.traces, actions: message.traces } : {}),
     ...(message.durationMs ? { durationMs: message.durationMs } : {}),

@@ -3,9 +3,9 @@ import {
   createProjectBoard,
   ensureHomeBoardTitle,
   keepBoardBackgrounds,
-  listVaultBoards,
+  listShownBoards,
   loadCanvas,
-  patchProjectBoard,
+  patchBoard,
   productCanvasId,
   readCanvasView,
   renameBoard,
@@ -107,7 +107,7 @@ function sendCanvasSaveError(res, error) {
 async function handleCanvasList({ res, vaultRoot, ctx }) {
   await maybeEnsureHomeTitle(vaultRoot, ctx)
   const { editedAt } = await import('./home-http.js')
-  const boards = await Promise.all((await listVaultBoards(vaultRoot, ctx)).map(async (board) => (
+  const boards = await Promise.all((await listShownBoards(vaultRoot, ctx)).map(async (board) => (
     board.kind === 'daily' ? board : { ...board, editedAt: await editedAt(vaultRoot, board) }
   )))
   send(res, 200, {
@@ -154,12 +154,15 @@ async function handleCanvasRename({ req, res, vaultRoot, ctx }) {
 async function handleCanvasPatch({ req, res, vaultRoot, ctx }) {
   const body = await readJsonBody(req, { maxBytes: MAX_LARGE_JSON_BYTES })
   const parsed = parseTargetCanvasId(body)
-  if (parsed.kind !== 'project') {
-    send(res, 400, { error: 'Only project boards can be pinned or archived' })
+  // The Inbox must be named: a request with no board would otherwise parse as Home.
+  const isInbox = parsed.kind === 'home' && body.canvasId === 'home'
+  if (parsed.kind !== 'project' && !isInbox) {
+    send(res, 400, { error: 'Only project boards and the Inbox can be pinned or archived' })
     return true
   }
   try {
-    const board = await patchProjectBoard(vaultRoot, {
+    const board = await patchBoard(vaultRoot, {
+      kind: parsed.kind,
       id: parsed.id,
       starred: body.starred,
       archived: body.archived,

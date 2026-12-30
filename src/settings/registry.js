@@ -6,6 +6,7 @@
  * Page `when`:
  *   'desktop'  — the Mac app only (ctx.desktopApp). Hidden in a browser.
  *   'editions' — shown only once Beta features → Editions is turned on (ctx.editionsEnabled).
+ *   'adminDev' — local machine-only developer config (ctx.adminDevEnabled). Hidden for public users.
  */
 
 export const SETTINGS_PAGES = [
@@ -13,9 +14,11 @@ export const SETTINGS_PAGES = [
   { id: 'canvas', label: 'Canvas', icon: 'canvas' },
   { id: 'em', label: 'Em', icon: 'em' },
   { id: 'skills', label: 'Skills', icon: 'skills' },
+  { id: 'shortcuts', label: 'Shortcuts', icon: 'shortcuts' },
   { id: 'editions', label: 'Editions', icon: 'editions', when: 'editions' },
   { id: 'dictation', label: 'Dictation', icon: 'dictation', when: 'desktop' },
   { id: 'experimental', label: 'Beta features', icon: 'experimental' },
+  { id: 'adminDev', label: 'Admin Dev', icon: 'adminDev', when: 'adminDev' },
 ]
 
 export const SETTINGS = [
@@ -125,6 +128,19 @@ export const SETTINGS = [
     description: 'A6’s bundled skills. Turn any off or extend them with personal preferences.',
     keywords: ['skills', 'built-in', 'builtin', 'customize', 'extend', 'meeting', 'research'] },
 
+  { id: 'shortcuts.quietMode', page: 'shortcuts', section: 'Focus', label: 'Quiet mode',
+    description: 'Hide both sidebars to work on the canvas alone. Press again to bring back what was open.',
+    keywords: ['quiet', 'canvas only', 'sidebars', 'sidebar', 'focus', 'hide', 'distraction', 'zen', 'panels', 'panes', 'backslash'] },
+  { id: 'shortcuts.app', page: 'shortcuts', section: 'App', label: 'App shortcuts',
+    description: 'Switch boards, toggle sidebars, Notes, Em, voice, and Settings.',
+    keywords: ['keyboard', 'hotkeys', 'sidebar', 'notes', 'em', 'switcher', 'quiet', 'voice', 'settings'] },
+  { id: 'shortcuts.tools', page: 'shortcuts', section: 'Tools', label: 'Canvas tools',
+    description: 'Single-key shortcuts for pointer, hand, pen, sticky, text, document, frame, connector, and mind map.',
+    keywords: ['keyboard', 'hotkeys', 'pointer', 'hand', 'pen', 'sticky', 'text', 'document', 'frame', 'connector', 'mind map'] },
+  { id: 'shortcuts.view', page: 'shortcuts', section: 'View', label: 'View and navigation',
+    description: 'Zoom, fit, pan, cycle the grid, and step between frames.',
+    keywords: ['keyboard', 'hotkeys', 'zoom', 'fit', 'pan', 'grid', 'frame', 'reset'] },
+
   { id: 'editions.active', page: 'editions', section: 'Editions', label: 'Active and paused editions',
     description: 'Scheduled and on-demand editions saved in your vault, with what each one delivers.',
     keywords: ['editions', 'schedule', 'schedules', 'recurring', 'morning', 'briefing', 'daily', 'weekly', 'paused', 'running', 'job'] },
@@ -138,6 +154,15 @@ export const SETTINGS = [
     description: 'Removes um, uh and repeats, and fixes punctuation. Keeps your words and tone.', keywords: ['voice', 'filler', 'clean', 'punctuation', 'grammar', 'tidy'] },
   { id: 'dictation.shortcut', page: 'dictation', section: 'Shortcut', label: 'Hold Right ⌥ to talk',
     description: 'In a note, hold the right Option key, speak, and let go. Or click the mic in the notes toolbar.', keywords: ['voice', 'option', 'alt', 'push to talk', 'hotkey', 'keyboard'] },
+
+  { id: 'adminDev.config', page: 'adminDev', section: 'Local config', label: 'Machine config',
+    description: 'Local admin-dev.json path, active vault, and traces folder.', keywords: ['admin', 'dev', 'debug', 'config', 'path', 'local'] },
+  { id: 'adminDev.flags', page: 'adminDev', section: 'Dev flags', label: 'Voice debug bar',
+    description: 'Show a compact live strip (model, phase, turns, estimated cost, worker state) above the voice pill.', keywords: ['admin', 'dev', 'debug', 'flag', 'voice', 'cost'] },
+  { id: 'adminDev.traces', page: 'adminDev', section: 'Traces', label: 'Recent traces and voice calls',
+    description: 'Inspect local JSON traces from OS app-data or A6_TRACE_DIR.', keywords: ['admin', 'dev', 'debug', 'trace', 'voice', 'inspect'] },
+  { id: 'adminDev.evals', page: 'adminDev', section: 'Commands', label: 'CLI commands',
+    description: 'Copy-ready eval and Admin Dev CLI commands for this vault.', keywords: ['admin', 'dev', 'eval', 'cli', 'smoke'] },
 ]
 
 const PAGE_BY_ID = new Map(SETTINGS_PAGES.map((page) => [page.id, page]))
@@ -151,10 +176,11 @@ export function getSetting(id) {
   return SETTING_BY_ID.get(id) || null
 }
 
-/** ctx: { desktopApp, editionsEnabled }. Returns 'shown' | 'hidden'. */
+/** ctx: { desktopApp, editionsEnabled, adminDevEnabled }. Returns 'shown' | 'hidden'. */
 export function pageVisibility(page, ctx = {}) {
   if (page.when === 'desktop') return ctx.desktopApp ? 'shown' : 'hidden'
   if (page.when === 'editions') return ctx.editionsEnabled ? 'shown' : 'hidden'
+  if (page.when === 'adminDev') return ctx.adminDevEnabled ? 'shown' : 'hidden'
   return 'shown'
 }
 

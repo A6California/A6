@@ -2,7 +2,7 @@
 
 `.env.example` is the source of truth. It lists every env var the code reads, by name, with a one-line comment. It never holds a value.
 
-`npm run check:env` runs in CI. It fails when code reads a name that `.env.example` does not list.
+`npm run check:env` runs in CI. It fails when code reads a name that `.env.example` does not list. It reads the files git tracks and new files git does not ignore, so gitignored output such as `tmp-appdata/` from a Playwright run is not checked.
 
 ## Rules
 

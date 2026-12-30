@@ -15,14 +15,15 @@ import { useBoardActivity } from '../hooks/useBoardActivity.js'
 import { surfaceIdFromPath } from '../services/emBoardActivity.js'
 import { useBoardsList } from '../services/boardsListStore.js'
 import { EmVoiceChromeButton } from './EmVoiceDock.jsx'
-import { modifierLabel } from '../canvas-engine/shortcuts.js'
+import { modifierLabel, shiftLabel } from '../canvas-engine/shortcuts.js'
 import { useVoiceModeEnabled } from '../hooks/useVoiceModeEnabled.js'
 
 function SidebarToggleButton({ sidebarVisible, hasAttention, onToggle }) {
   const tip = sidebarVisible ? 'Hide sidebar' : (hasAttention ? 'Show sidebar · updates ready' : 'Show sidebar')
   const label = sidebarVisible ? 'Hide sidebar' : 'Show sidebar'
+  const shortcut = `${shiftLabel()}${modifierLabel()}\\`
   return (
-    <Tooltip content={tip} side="bottom">
+    <Tooltip content={tip} shortcut={shortcut} side="bottom">
       <button type="button" className="app-chrome__icon" data-testid="sidebar-toggle"
         aria-expanded={sidebarVisible} aria-controls="navigation-sidebar"
         aria-label={label} onClick={onToggle}>

@@ -118,6 +118,8 @@ describe('dreaming in the running app', () => {
     expect(note.body).not.toContain('## Decisions') // empty sections are left out
     // The model saw both boards' exchanges and the board-change counts.
     const input = model.calls[0].body.messages[1].content
+    expect(input).toContain('### Inbox [board: home]')
+    expect(input).not.toContain('Home board')
     expect(input).toContain('You: Bisque firing today at the studio, cone 04')
     expect(input).toContain('You: remind me to check the kiln at 6am')
     expect(input).toContain('you added 2 item(s)')

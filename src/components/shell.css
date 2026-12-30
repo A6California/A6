@@ -44,24 +44,26 @@
 }
 
 /* Soft feathered blur + paper wash behind the top bar on the canvas column only:
-   invisible over open canvas, cleanly separates top-bar controls from panned content. */
+   invisible over open canvas, cleanly separates top-bar controls from panned content.
+   Kept to the bar's own height with a light blur, and the mask eases out from the
+   very top (no full-strength plateau), so content fades away instead of going blobby. */
 .app-layout__main .nce-root::after {
   content: '';
   position: absolute;
   inset: 0 0 auto;
-  height: calc(var(--app-chrome-height) + var(--space-2));
+  height: var(--app-chrome-height);
   z-index: 45;
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--surface-canvas) 54%, transparent) 0%,
-    color-mix(in srgb, var(--surface-canvas) 26%, transparent) 55%,
+    color-mix(in srgb, var(--surface-canvas) 72%, transparent) 0%,
+    color-mix(in srgb, var(--surface-canvas) 34%, transparent) 50%,
     transparent 100%
   );
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-  -webkit-mask-image: linear-gradient(to bottom, var(--surface-canvas) 0%, var(--surface-canvas) 42%, transparent 100%);
-  mask-image: linear-gradient(to bottom, var(--surface-canvas) 0%, var(--surface-canvas) 42%, transparent 100%);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, color-mix(in srgb, black 90%, transparent) 25%, color-mix(in srgb, black 60%, transparent) 50%, color-mix(in srgb, black 25%, transparent) 75%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, color-mix(in srgb, black 90%, transparent) 25%, color-mix(in srgb, black 60%, transparent) 50%, color-mix(in srgb, black 25%, transparent) 75%, transparent 100%);
 }
 .is-a6-desktop .app-chrome { padding-left: 94px; pointer-events: none; -webkit-app-region: drag; }
 .is-a6-desktop.is-a6-fullscreen .app-chrome { padding-left: var(--space-3); }
@@ -287,6 +289,24 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+/* Quiet scroll bar: the gutter stays (rows never shift), but the thumb only
+   shows while the list is scrolling or when the pointer is on the thumb. */
+.persistent-sidebar__scroll::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+.persistent-sidebar__scroll[data-scrolling]::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+}
+.persistent-sidebar__scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+.persistent-sidebar__scroll::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-active);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .persistent-sidebar__scroll { scrollbar-color: transparent transparent; }
+  .persistent-sidebar__scroll[data-scrolling] { scrollbar-color: var(--scrollbar-thumb) transparent; }
 }
 .persistent-sidebar__scroll[data-fade="top"] {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 20px);

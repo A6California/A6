@@ -27,7 +27,18 @@ describe('shortcut help', () => {
     expect(winKeys).toContain('Shift+Tab')
     expect(winKeys).toContain('Alt+Ctrl+J')
     expect(winKeys).toContain('Shift+Ctrl+J')
+    expect(winKeys).toContain('Ctrl+\\')
+    expect(winKeys).toContain('Shift+Ctrl+\\')
     expect(winKeys.some((k) => k.includes('⇧') || k.includes('⌥') || k.includes('⌘'))).toBe(false)
+  })
+
+  it('includes Quiet mode and sidebar toggle labels for Mac and Windows', () => {
+    const macApp = shortcutGroups('⌘').find((group) => group.title === 'App').rows
+    const winApp = shortcutGroups('Ctrl+').find((group) => group.title === 'App').rows
+    expect(macApp).toContainEqual({ keys: '⌘\\', label: 'Quiet mode (hide or show both sidebars)' })
+    expect(macApp).toContainEqual({ keys: '⇧⌘\\', label: 'Show or hide sidebar' })
+    expect(winApp).toContainEqual({ keys: 'Ctrl+\\', label: 'Quiet mode (hide or show both sidebars)' })
+    expect(winApp).toContainEqual({ keys: 'Shift+Ctrl+\\', label: 'Show or hide sidebar' })
   })
 
   it('includes all shipped Mac shortcuts including group, copy, reset view, prev frame, and notes modes', () => {

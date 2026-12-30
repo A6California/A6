@@ -126,6 +126,9 @@ function calendarDayLabel(cell, entry) {
   return base
 }
 
+/** How long the scroll bar stays visible after the list stops moving. */
+const SCROLLBAR_IDLE_MS = 900
+
 /** Scroll edges that still hide rows, for the soft fade at the top or bottom of the lists. */
 function fadeEdges(el) {
   if (!el) return ''
@@ -155,6 +158,7 @@ export function PersistentSidebar({ isVisible = true, width = 220, onWidthChange
   const activity = useBoardActivity()
   const titleInputRef = useRef(null)
   const scrollRef = useRef(null)
+  const scrollIdleRef = useRef(null)
 
   const isDeskActive = location.pathname === '/'
   const isHomeActive = location.pathname === '/home'
@@ -193,11 +197,13 @@ export function PersistentSidebar({ isVisible = true, width = 220, onWidthChange
       .map((board) => (board.kind === 'home'
         ? { ...HOME_BOARD, ...board, id: 'home', href: '/home', title: displayInboxTitle(board.title) }
         : board))
-    if (!rows.some((board) => board.kind === 'home')) rows.push({ ...HOME_BOARD, title: displayInboxTitle(HOME_BOARD.title) })
+    // There is no Inbox until something is on it. It keeps a row while it is open, or while Em has work on it.
+    const inboxInUse = isHomeActive || Boolean(activity.byBoard.home)
+    if (inboxInUse && !rows.some((board) => board.kind === 'home')) rows.push({ ...HOME_BOARD, title: displayInboxTitle(HOME_BOARD.title) })
     // A board made a moment ago is named in place before the list catches up.
     if (pendingBoard && !rows.some((board) => board.id === pendingBoard.id)) rows.push({ ...pendingBoard, editedAt: Date.now() })
     return rows
-  }, [boards, pendingBoard])
+  }, [boards, pendingBoard, isHomeActive, activity.byBoard.home])
 
   const fresh = useMemo(() => sidebarLists(listBoards, {
     activeId: editingProjectId && newlyCreatedRef.current?.id === editingProjectId ? editingProjectId : activeId,
@@ -258,6 +264,16 @@ export function PersistentSidebar({ isVisible = true, width = 220, onWidthChange
       return prev === next ? prev : next
     })
   }, [])
+  // The scroll bar stays hidden until the list moves, then fades out shortly after it stops.
+  const handleScroll = useCallback(() => {
+    updateFade()
+    const el = scrollRef.current
+    if (!el) return
+    el.dataset.scrolling = 'true'
+    clearTimeout(scrollIdleRef.current)
+    scrollIdleRef.current = setTimeout(() => { delete el.dataset.scrolling }, SCROLLBAR_IDLE_MS)
+  }, [updateFade])
+  useEffect(() => () => clearTimeout(scrollIdleRef.current), [])
   useLayoutEffect(updateFade, [updateFade, isVisible, lists, selectedMonth, selectedYear, showAllPins, width])
   useEffect(() => {
     const el = scrollRef.current
@@ -367,7 +383,7 @@ export function PersistentSidebar({ isVisible = true, width = 220, onWidthChange
     const refreshed = refreshBoardsList()
     window.dispatchEvent(new Event('projects-refresh'))
     await refreshed
-    if (patch.archived && currentProjectId === board.id) navigate('/')
+    if (patch.archived && activeId === board.id) navigate('/')
   }
 
   function toggleAllPins() {
@@ -431,6 +447,8 @@ export function PersistentSidebar({ isVisible = true, width = 220, onWidthChange
     const selected = board.id === activeId
     if (editingProjectId === board.id) return <div key={board.id}>{renderTitleInput(board)}</div>
     const isHome = board.kind === 'home'
+    // The Inbox pins and archives like any board once it is saved; an open, empty one has nothing to archive.
+    const hasActions = !isHome || board.rev != null
     const time = board.archived ? 'Archived' : shortAgo(board.editedAt, now)
     return (
       <div
@@ -454,7 +472,7 @@ export function PersistentSidebar({ isVisible = true, width = 220, onWidthChange
           {activityDot(canvasIdFor(board))}
           {time && <span className="persistent-sidebar__time" data-testid="sidebar-board-time">{time}</span>}
         </button>
-        {!isHome && (
+        {hasActions && (
           <div className="persistent-sidebar__row-actions">
             {!board.archived && (
               <button
@@ -539,7 +557,7 @@ export function PersistentSidebar({ isVisible = true, width = 220, onWidthChange
         </button>
       </div>
 
-      <div className="persistent-sidebar__scroll" ref={scrollRef} data-fade={fade || undefined} onScroll={updateFade} data-testid="sidebar-scroll">
+      <div className="persistent-sidebar__scroll" ref={scrollRef} data-fade={fade || undefined} onScroll={handleScroll} data-testid="sidebar-scroll">
         <section className="persistent-sidebar__calendar-section" aria-label="Calendar">
           <div className="persistent-sidebar__section-header">
             <h3 className="persistent-sidebar__label">

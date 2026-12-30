@@ -1635,3 +1635,89 @@
   border-color: var(--action);
   box-shadow: var(--focus-ring);
 }
+
+/* Text picked in Em's reply: a small pill with Put on board and Reply (EmSelectionActions.jsx). */
+.em-pick-actions {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  font-family: var(--font-ui);
+  white-space: nowrap;
+}
+
+.em-pick-actions__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  cursor: pointer;
+}
+
+.em-pick-actions__button:hover,
+.em-pick-actions__button:focus-visible { background: var(--surface-hover); }
+
+.em-pick-actions__rule {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--border);
+}
+
+/* A quote waiting above the text box, and the same quote in your sent message: one quiet line, no fill. */
+.em-composer-quote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.em-composer-quote__text,
+.chat-message-quote {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  font-family: var(--font-content);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  white-space: pre-wrap;
+}
+
+.em-composer-quote__text { flex: 1; min-width: 0; }
+
+.chat-message-quote { margin-bottom: 6px; }
+
+.em-composer-quote__clear {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.em-composer-quote__clear:hover { color: var(--text-primary); background: var(--surface-hover); }

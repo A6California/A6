@@ -51,7 +51,19 @@ describe('home data', () => {
     // Reading order (top-left first), HTML stripped.
     expect(projects[0].lines).toEqual(['Good design is honest', 'Less, but better'])
     expect(projects[0].shapes).toHaveLength(2)
-    expect(home.boards.find((b) => b.kind === 'home')).toMatchObject({ surfaceId: 'home', href: '/home' })
+    // A new vault has no Inbox.
+    expect(home.boards.find((b) => b.kind === 'home')).toBeUndefined()
+  })
+
+  it('shows the Inbox only once something is on it', async () => {
+    const t = await vault()
+    const empty = await saveCanvas(t.vault, { kind: 'home', id: 'home', title: 'Home', snapshot: doc([]) }, t.ctx)
+    let home = await buildHome(t.vault, { today: '2026-10-10', ctx: t.ctx })
+    expect(home.boards.find((b) => b.kind === 'home')).toBeUndefined()
+
+    await saveCanvas(t.vault, { kind: 'home', id: 'home', title: 'Home', snapshot: doc([note('r', 0, 0, 'Pricing scan')]), expectedRev: empty.rev }, t.ctx)
+    home = await buildHome(t.vault, { today: '2026-10-10', ctx: t.ctx })
+    expect(home.boards.find((b) => b.kind === 'home')).toMatchObject({ surfaceId: 'home', href: '/home', title: 'Home' })
   })
 
   it('gives seven days ending today, with the day board and Em’s note', async () => {

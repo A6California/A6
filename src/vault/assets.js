@@ -4,6 +4,7 @@ import { readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { atomicWriteFile } from '../lib/atomic-write.js'
 import { vaultPaths } from '../lib/paths.js'
+import { withoutSyncConflicts } from '../lib/sync-folder.js'
 
 const EXT = {
   'image/png': 'png',
@@ -44,7 +45,7 @@ export async function listAssetFiles(vaultRoot) {
   const dir = vaultPaths(vaultRoot).assets
   if (!existsSync(dir)) return []
   const names = await readdir(dir)
-  return names.filter((n) => !n.startsWith('.') && !n.endsWith('.tmp') && !n.endsWith('.bak'))
+  return withoutSyncConflicts(names).filter((n) => !n.startsWith('.') && !n.endsWith('.tmp') && !n.endsWith('.bak'))
 }
 
 export function collectAssetHashesFromSnapshot(snapshot) {

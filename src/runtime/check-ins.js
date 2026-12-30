@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { displayInboxTitle } from '../lib/home-board.js'
 import { listVaultBoards } from '../storage/store.js'
 import { machineTimeZone, readVaultCheckIns, writeVaultCheckIns } from '../vault/schedules.js'
 import { surfaceHref } from '../../shared/surfaceRoute.js'
@@ -276,6 +277,11 @@ export function lateLine(entry, now = new Date()) {
   return `This was due ${at}; A6 was closed then.`
 }
 
+function checkInBoardLabel(entry) {
+  if (entry?.surfaceId === 'home') return displayInboxTitle(entry.boardTitle)
+  return entry?.boardTitle || null
+}
+
 function describe(entry, now) {
   const zone = entry.timezone || machineTimeZone()
   const due = new Date(entry.dueAt)
@@ -283,7 +289,7 @@ function describe(entry, now) {
     id: entry.id,
     when: `${whenText(due, zone, now)} (${zoneName(due, zone)})`,
     words: entry.words,
-    board: entry.boardTitle || entry.surfaceId,
+    board: checkInBoardLabel(entry) || entry.surfaceId,
     surfaceId: entry.surfaceId,
     status: entry.cancelledAt ? 'cancelled' : entry.firedAt ? 'fired' : 'waiting',
   }
@@ -303,9 +309,9 @@ function locked(work) {
 
 async function boardTitle(vaultRoot, surfaceId, ctx) {
   if (!surfaceId) return null
-  if (surfaceId === 'home') return 'Home'
   const boards = await listVaultBoards(vaultRoot, ctx).catch(() => [])
   const found = boards.find((board) => board.canvasId === surfaceId || board.id === surfaceId)
+  if (surfaceId === 'home') return displayInboxTitle(found?.title)
   return found?.title || String(surfaceId).replace(/^project-/, '')
 }
 
@@ -446,7 +452,7 @@ export function checkInEventFields(entry, now = new Date()) {
       dueText: clockText(new Date(entry.dueAt), zone),
       late: lateLine(entry, now),
     },
-    boardTitle: entry.boardTitle || null,
+    boardTitle: checkInBoardLabel(entry),
     href: surfaceHref(entry.surfaceId),
   }
 }

@@ -181,6 +181,54 @@ export function createTurnStream(res, startedAt) {
   return { rawSse, quiet, state }
 }
 
+function clipVoiceContextText(text, maxChars) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim()
+  return clean.length > maxChars ? `${clean.slice(0, maxChars - 1)}…` : clean
+}
+
+function normalizeVoiceContext(raw) {
+  return raw && typeof raw === 'object' ? raw : null
+}
+
+function formatVoiceTurnLine(turn) {
+  if (!turn || (turn.role !== 'user' && turn.role !== 'assistant') || typeof turn.text !== 'string' || !turn.text.trim()) return ''
+  return `${turn.role === 'user' ? 'User' : 'Em'}: ${clipVoiceContextText(turn.text, 320)}`
+}
+
+function formatVoiceWorkLine(item) {
+  if (!item || typeof item.reply !== 'string' || !item.reply.trim()) return ''
+  const landed = item.landedEdit === true ? 'landed on board' : item.landedEdit === false ? 'text only, no board changes' : 'finished'
+  return `- [${item.kind || 'build'}, ${landed}] "${clipVoiceContextText(item.instruction, 140)}": ${clipVoiceContextText(item.reply, 800)}`
+}
+
+function formatVoiceContextBlock(voiceContext) {
+  if (!voiceContext || typeof voiceContext !== 'object') return ''
+  const turnLines = (Array.isArray(voiceContext.turns) ? voiceContext.turns.slice(-10) : []).map(formatVoiceTurnLine).filter(Boolean)
+  const workLines = (Array.isArray(voiceContext.workOutputs) ? voiceContext.workOutputs.slice(-2) : []).map(formatVoiceWorkLine).filter(Boolean)
+  if (!turnLines.length && !workLines.length) return ''
+  const parts = ['### Recent live voice context (ephemeral — not written to sidebar)']
+  if (turnLines.length) parts.push(...turnLines)
+  if (workLines.length) parts.push('Prior voice-worker results this call:', ...workLines)
+  return parts.join('\n')
+}
+
+/** Headless voice-worker contract injected only when `boot.voiceWork` is true. */
+export function buildVoiceWorkSystemMessage(voiceWorkKind = '', voiceContext = null) {
+  const lines = [
+    'Voice mode worker context: you are running as Em’s canvas and research worker during a live voice call. Fast spoken back-and-forth stays ephemeral, while substantive research and build tasks are recorded cleanly in the board’s Em sidebar thread, and the person is primarily looking at the board.',
+    '- Skip round-1 planning preambles (do not write "I’ll look for…" before calling tools); call tools right away.',
+    '- Keep your final reply concise, human-readable, and self-contained for the board’s sidebar thread record.',
+    '- Place research, reading lists, and substantive synthesis directly on the board (prefer `load_skill("research-report")` then `search_and_create_document` for cited web research so it completes in one focused pass and lands on the canvas, unless the person asked for a spoken-only quick fact or small note).',
+    '- If you make no board change (for example, a clarifying question or a spoken-only lookup), put the concrete facts, exact names, key takeaways, and URLs directly in your final reply so Voice Em can relay them accurately.',
+  ]
+  if (voiceWorkKind === 'research') {
+    lines.push('- This task is research: prefer placing one cited document on the board rather than writing an unplaced essay.')
+  }
+  const contextBlock = formatVoiceContextBlock(voiceContext)
+  if (contextBlock) lines.push('', contextBlock)
+  return { role: 'system', content: lines.join('\n') }
+}
+
 /** Bootstrap vault services, profile, capabilities, trace, and journal helpers for a turn. */
 function landingInputMessage(landing, fallback) {
   // A landing with no message from the person: Em reads the landing note as her input (landing-turn.js).
@@ -257,7 +305,7 @@ export async function initTurnBootstrap({ body, keys, vaultRoot, ctx, startedAt,
   const journal = (partial) => recordEmTurn(vaultRoot, buildJournalPayload(meta, state, partial), ctx)
 
   return {
-    localEnv, userId, surfaceId, chatLane, voiceWork: body.voiceWork === true, pinTurn, threadSurfaceId, rawUserMessage, userMessage, effortTag,
+    localEnv, userId, surfaceId, chatLane, voiceWork: body.voiceWork === true, voiceWorkKind: typeof body.voiceWorkKind === 'string' ? body.voiceWorkKind.trim() : '', voiceContext: normalizeVoiceContext(body.voiceContext), pinTurn, threadSurfaceId, rawUserMessage, userMessage, effortTag,
     kv, surfaceStore, livingWork, canGlance, capturePages, capabilityAccess,
     profile, promptStamp, empowered, modelName, timing, trace, sendTrace, journal, landing,
   }
@@ -458,6 +506,7 @@ export async function assembleTurnMessages({ body, boot, board, preflight, jevBu
   const autoGlance = await autoGlancePromise
   const messages = [
     ...systemMessagesFor(assembled),
+    ...(boot.voiceWork ? [buildVoiceWorkSystemMessage(boot.voiceWorkKind, boot.voiceContext)] : []),
     ...historyForModel(state.effectiveHistory, { includeToolTrace: empowered.on }),
     { role: 'user', content: userContentWithGlance(applyCommentToUserMessage(contextualUserMessage, state.pinNote.line), autoGlance) },
   ]

@@ -1,11 +1,12 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowUp, AudioLines, Square } from 'lucide-react'
+import { ArrowUp, AudioLines, Square, X } from 'lucide-react'
 import { useCanvasStore } from '../canvas-engine/core/store.js'
 import { pinDisplayLabel } from '../canvas-engine/comments/commentPinsStore.js'
 import { useTextDictationTarget } from '../dictation/targets.js'
 import { readComposerDraft, writeComposerDraft } from '../services/emComposerDraft.js'
 import { isBlankMessage } from '../../shared/museMessage.js'
 import { EmSelectionHint } from './EmSelectionHint.jsx'
+import { quoteMessage } from '../services/emQuote.js'
 
 export const DRAFT_DEBOUNCE_MS = 250
 
@@ -91,6 +92,19 @@ function handleComposerKeyDown(event, onSubmit) {
   }
 }
 
+/** The passage picked with Reply: a quiet line above the text box, until sent or cleared. */
+function EmComposerQuote({ quote, onClear }) {
+  if (!quote) return null
+  return (
+    <div className="em-composer-quote" data-testid="em-composer-quote">
+      <span className="em-composer-quote__text">{quote}</span>
+      <button type="button" className="em-composer-quote__clear" data-testid="em-composer-quote-clear" aria-label="Remove quote" title="Remove quote" onClick={onClear}>
+        <X size={12} strokeWidth={1.75} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
 function DockedComposerBody({
   inputRef,
   draft,
@@ -103,10 +117,13 @@ function DockedComposerBody({
   onStop,
   voiceActive,
   onToggleVoice,
+  quote,
+  onClearQuote,
 }) {
   return (
     <div className="agent-input-card__body">
       <div className="agent-input-card__textarea">
+        <EmComposerQuote quote={quote} onClear={onClearQuote} />
         <textarea
           ref={inputRef}
           data-testid="em-input"
@@ -163,9 +180,10 @@ function DockedComposerBody({
   )
 }
 
-function OverlayComposerBody({ inputRef, draft, onDraftChange, onSubmit, placeholder, needsKey, showStop, chatBusy, onStop }) {
+function OverlayComposerBody({ inputRef, draft, onDraftChange, onSubmit, placeholder, needsKey, showStop, chatBusy, onStop, quote, onClearQuote }) {
   return (
     <>
+      <EmComposerQuote quote={quote} onClear={onClearQuote} />
       <textarea
         ref={inputRef}
         data-testid="em-input"
@@ -199,6 +217,8 @@ export const EmComposer = memo(function EmComposer({
   onStop,
   voiceActive,
   onToggleVoice,
+  quote = '',
+  onClearQuote,
 }) {
   const draftWriterRef = useRef(null)
   if (!draftWriterRef.current) draftWriterRef.current = createDebouncedDraftWriter()
@@ -247,12 +267,13 @@ export const EmComposer = memo(function EmComposer({
   function submitDraft() {
     const text = draft.trim()
     if (isBlankMessage(text)) return
-    if (onSend(text) === false) return
+    if (onSend(quote ? quoteMessage(quote, text) : text) === false) return
+    if (quote) onClearQuote?.()
     setDraftState('')
     draftWriterRef.current.writeNow(thread, '')
   }
 
-  const placeholder = emComposerPlaceholder({
+  const placeholder = quote && !needsKey ? 'Ask about this…' : emComposerPlaceholder({
     needsKey,
     threadPin,
     shapes: threadPin ? useCanvasStore.getState().shapes : undefined,
@@ -281,6 +302,8 @@ export const EmComposer = memo(function EmComposer({
         onStop={onStop}
         voiceActive={voiceActive}
         onToggleVoice={onToggleVoice}
+        quote={quote}
+        onClearQuote={onClearQuote}
       />
     </form>
   )

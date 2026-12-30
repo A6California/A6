@@ -105,7 +105,19 @@ function validateFocusAreasArg(args, errors) {
   }
 }
 
-/** Report jobs: topic, and the optional outputStyle, sourceCount and focusAreas. */
+/** Report jobs: queries, when given, is 1 to 6 non-empty search phrases (no URLs). */
+function validateQueriesArg(args, errors) {
+  if (args.queries == null) return
+  if (!Array.isArray(args.queries) || args.queries.length === 0 || args.queries.length > 6) {
+    errors.push('queries must contain between 1 and 6 search queries')
+  } else if (args.queries.some((query) => typeof query !== 'string' || !query.trim())) {
+    errors.push('queries must contain non-empty strings')
+  } else if (args.queries.some((query) => /https?:\/\//i.test(query))) {
+    errors.push('queries must be search terms, not URLs')
+  }
+}
+
+/** Report jobs: topic, and the optional outputStyle, sourceCount, focusAreas and queries. */
 function validateReportJobArgs(args, errors) {
   const topic = typeof args.topic === 'string' ? args.topic.trim() : ''
   if (!topic || topic.length < 3) {
@@ -121,6 +133,7 @@ function validateReportJobArgs(args, errors) {
     }
   }
   validateFocusAreasArg(args, errors)
+  validateQueriesArg(args, errors)
 }
 
 /** react_to_message: one of Em's expressive reaction ids (never down or done). */

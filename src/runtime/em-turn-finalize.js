@@ -1,5 +1,6 @@
 import { isBlankMessage } from '../../shared/museMessage.js'
 import { surfaceHref } from '../../shared/surfaceRoute.js'
+import { voiceWorkRecordLabel } from '../../shared/voiceModels.js'
 import { resolveConversationModel, resolveLocalLlmTarget } from './openaiCompatible.js'
 import { writeEditLedger } from './board-mark.js'
 import { movesThisTurn } from './last-moves.js'
@@ -77,7 +78,7 @@ function buildCompletedJournalFields({ result, outcome, modelEffort, reasoningMo
   }
 }
 
-function emitCompletedTurnSse({ sse, stopped, stoppedTask, looked, turnReactions, toolsUsed, turnModelFields, conversationPersisted }) {
+function emitCompletedTurnSse({ sse, stopped, stoppedTask, looked, turnReactions, toolsUsed, turnModelFields, conversationPersisted, landedEdit }) {
   if (stopped) sse.write({ type: 'task', task: stoppedTask })
   if (looked) sse.write({ type: 'glance', looked })
   turnReactions.emitEnd()
@@ -85,6 +86,7 @@ function emitCompletedTurnSse({ sse, stopped, stoppedTask, looked, turnReactions
     type: 'done',
     toolsUsed: toolsUsed || [],
     conversationPersisted: Boolean(conversationPersisted),
+    landedEdit: Boolean(landedEdit),
     ...turnModelFields,
     ...(stopped ? { stopped: true } : {}),
   })
@@ -140,6 +142,32 @@ async function persistEditLedgerAndReactions({ state, board, preflight, foldedMe
   return turnReactions
 }
 
+/** Keep tiny clean quick edits out of the Em sidebar while persisting research, builds, and non-landing/clarifying turns. */
+export function shouldPersistVoiceWork({ voiceWork, voiceWorkKind = '', landedEdit = false, stopped = false, ok = true } = {}) {
+  if (!voiceWork) return true
+  if (voiceWorkKind === 'quick_edit' && landedEdit === true && !stopped && ok) return false
+  return true
+}
+
+/**
+ * Shape persisted rows for a voice-delegated task: drop the synthetic internal
+ * user instruction row at `baseLength` and tag Em's reply with a quiet eyebrow
+ * so the sidebar never shows a fake bubble "from the user".
+ */
+export function voicePersistHistory(rows, { voiceWork = false, voiceWorkKind = '' } = {}, baseLength = 0) {
+  if (!voiceWork || !Array.isArray(rows) || !rows.length) return rows
+  const next = rows.filter((row, index) => !(index === baseLength && row?.role === 'user'))
+  const last = next[next.length - 1]
+  if (last?.role === 'assistant') {
+    next[next.length - 1] = {
+      ...last,
+      fromVoice: true,
+      workLabel: voiceWorkRecordLabel(voiceWorkKind),
+    }
+  }
+  return next
+}
+
 /** Persist history, edit ledger, journal row, trace, and closing SSE events after `runAgentLoop`. */
 export async function finalizeCompletedTurn({
   result,
@@ -177,14 +205,26 @@ export async function finalizeCompletedTurn({
     turnId,
     toolTraceFields: empowered.replyFields(result.toolResults),
   })
-  const saved = boot.voiceWork
-    ? null
-    : landingPersistHistory(persistHistory, boot.landing, state.effectiveHistory.length, result.content)
+  const outcome = turnOutcome(result)
+  const allowPersist = shouldPersistVoiceWork({
+    voiceWork: boot.voiceWork,
+    voiceWorkKind: boot.voiceWorkKind,
+    landedEdit: state.landedEdit,
+    stopped,
+    ok: outcome.ok,
+  })
+  const landedSaved = allowPersist
+    ? landingPersistHistory(persistHistory, boot.landing, state.effectiveHistory.length, result.content)
+    : null
+  const saved = voicePersistHistory(
+    landedSaved,
+    { voiceWork: boot.voiceWork, voiceWorkKind: boot.voiceWorkKind },
+    state.effectiveHistory.length,
+  )
   if (saved) await surfaceStore.saveConversation(userId, threadSurfaceId, saved)
   state.conversationPersisted = Boolean(saved)
   await markLandingGiven(kv, boot.landing).catch(() => {})
 
-  const outcome = turnOutcome(result)
   const journalRow = await journal(buildCompletedJournalFields({
     result,
     outcome,
@@ -205,6 +245,7 @@ export async function finalizeCompletedTurn({
     toolsUsed: result.toolsUsed,
     turnModelFields: turnMeta.turnModelFields,
     conversationPersisted: state.conversationPersisted,
+    landedEdit: state.landedEdit,
   })
   emitTurnFinishedEvent({ chatLane, stopped, surfaceId, state, ctx })
 }
@@ -258,12 +299,17 @@ function buildFailedPersistHistory({ baseHistory, boot, state, notice, startedAt
 
 async function persistFailedConversation({ state, boot, notice, startedAt, turnId }) {
   if (state.conversationPersisted) return true
-  if (boot.voiceWork) return false
+  if (boot.voiceWork && boot.voiceWorkKind === 'quick_edit') return false
   // A landing nobody asked for: a failure is not worth a row in their chat.
   if (boot.landing?.mode === 'own') return false
   if (!boot.surfaceStore || isBlankMessage(boot.userMessage)) return false
   const baseHistory = await loadFailedBaseHistory(state, boot)
-  const persistHistory = buildFailedPersistHistory({ baseHistory, boot, state, notice, startedAt, turnId })
+  const rawPersistHistory = buildFailedPersistHistory({ baseHistory, boot, state, notice, startedAt, turnId })
+  const persistHistory = voicePersistHistory(
+    rawPersistHistory,
+    { voiceWork: boot.voiceWork, voiceWorkKind: boot.voiceWorkKind },
+    baseHistory.length,
+  )
   try {
     await boot.surfaceStore.saveConversation(boot.userId, boot.threadSurfaceId, persistHistory)
     state.conversationPersisted = true

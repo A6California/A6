@@ -48,6 +48,9 @@ const BUDGET = {
   panShare: 0.3,
   dragShare: 0.3,
   mindMapShare: 0.1,
+  editShare: 0.3,
+  /** Healthy 16-20% after #941; 30-32% before it. */
+  placeShare: 0.25,
 }
 
 /** [mind nodes, plain notes] — about 160 and 1,800 shapes. */
@@ -456,3 +459,119 @@ for (const [kind, label] of [['pan', 'a pan step'], ['move', 'a pointer move']])
     ).toBeLessThan(BUDGET.mindMapShare)
   })
 }
+
+// ── Editing and placing on a dense board ────────────────────────────────────
+// Pan and drag are not the only steps a person takes on a big board: they type
+// into a note and put new notes down. Both are gated like pan and drag: what
+// each idle note adds, as a share of redrawing a note, measured in the same run.
+//
+// Placing was measured, not gated, when this was added (25 Dec 2026): each
+// idle note then added about 32% of a redraw. #941 (A6-613) brought it to
+// 16-20%, so it is gated now, at 25%: between the two, so the old code fails.
+
+const EDIT_KEYS = 40
+const PLACE_STEPS = 20
+const EDIT_ID = 'budget-note-41'
+const editCosts = { small: null, large: null }
+
+/** Script ms per key typed into one note that is being edited. */
+async function measureTyping() {
+  await page.evaluate((id) => {
+    const store = window.__canvasStore()
+    store.updateShape(id, { props: { ...store.shapes[id].props, content: 'Note' } })
+    store.setSelection([id])
+    store.setEditingId(id)
+  }, EDIT_ID)
+  const editor = page.locator(`.nce-shape[data-id="${EDIT_ID}"] [contenteditable="true"]`).first()
+  await expect(editor, 'the note opens for typing').toBeVisible()
+  await editor.focus()
+  await page.keyboard.press('End')
+  const before = await scriptMs()
+  for (let i = 0; i < EDIT_KEYS; i++) await page.keyboard.type(i % 8 === 7 ? ' ' : 'w')
+  const cost = ((await scriptMs()) - before) / EDIT_KEYS
+  await expect.poll(
+    () => page.evaluate((id) => window.__canvasStore().shapes[id].props.content.length, EDIT_ID),
+    { message: 'the typing must reach the note, or the measurement means nothing' },
+  ).toBeGreaterThan(EDIT_KEYS)
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    const store = window.__canvasStore()
+    store.setEditingId(null)
+    store.clearSelection()
+  })
+  return cost
+}
+
+/** Script ms per new note put down with the note tool. */
+async function measurePlacing() {
+  const at = await shapeCentre('budget-note-0')
+  const ids = await page.evaluate(() => Object.keys(window.__canvasStore().shapes))
+  const before = await scriptMs()
+  for (let i = 0; i < PLACE_STEPS; i++) {
+    await page.evaluate(() => window.__canvasStore().setCurrentTool('note'))
+    await page.mouse.click(at.x + (i % 5) * 6, at.y + Math.floor(i / 5) * 6)
+    await page.keyboard.press('Escape')
+  }
+  const cost = ((await scriptMs()) - before) / PLACE_STEPS
+  const added = await page.evaluate((known) => {
+    const set = new Set(known)
+    return Object.keys(window.__canvasStore().shapes).filter(id => !set.has(id))
+  }, ids)
+  expect(added.length, 'every click must put a note down, or the measurement means nothing').toBe(PLACE_STEPS)
+  await page.evaluate((list) => {
+    const store = window.__canvasStore()
+    store.setEditingId(null)
+    store.deleteShapes(list)
+    store.setCurrentTool('select')
+    store.clearSelection()
+  }, added)
+  await settle(ids.length)
+  return cost
+}
+
+const editShare = (kind) => {
+  const micros = Math.max(0, ((editCosts.large[kind] - editCosts.small[kind]) * 1000) / (LARGE_BOARD - SMALL_BOARD))
+  return micros / costs.redrawMicrosPerNote
+}
+
+test('measure typing and placing on a small and a large board', async () => {
+  test.skip(!measured(), 'note-board measurement did not run')
+  test.setTimeout(300_000)
+  const measureBoard = async (count) => {
+    await seedNotes(count)
+    await measureTyping() // warm-up, discarded
+    return { type: await medianOf(measureTyping), place: await medianOf(measurePlacing) }
+  }
+  editCosts.small = await measureBoard(SMALL_BOARD)
+  editCosts.large = await measureBoard(LARGE_BOARD)
+  const report = [
+    `edit budget (script ms per step, median of ${TRIALS}, every note on screen):`,
+    `  ${SMALL_BOARD} notes   type ${fmt(editCosts.small.type)}   place ${fmt(editCosts.small.place)}`,
+    `  ${LARGE_BOARD} notes  type ${fmt(editCosts.large.type)}   place ${fmt(editCosts.large.place)}`,
+    `  an idle note costs: typing ${pct(editShare('type'))} of a redraw, typing budget ${pct(BUDGET.editShare)}, placing ${pct(editShare('place'))} (budget ${pct(BUDGET.placeShare)})`,
+  ].join('\n')
+  console.log(report)
+  test.info().annotations.push({ type: 'frame-budget', description: report })
+})
+
+test('a key typed into a note does not pay for notes that did not change', async () => {
+  test.skip(!editCosts.small || !editCosts.large, 'edit measurement did not run')
+  const share = editShare('type')
+  expect(
+    share,
+    `For each key typed into a note, each idle note costs ${pct(share)} of a full redraw of that note `
+      + `(budget ${pct(BUDGET.editShare)}). Something re-renders the whole board while one note is edited: `
+      + 'look for a shape component reading the editing id or the edited text from the store.',
+  ).toBeLessThan(BUDGET.editShare)
+})
+
+test('putting a new note down does not pay for notes that did not change', async () => {
+  test.skip(!editCosts.small || !editCosts.large, 'edit measurement did not run')
+  const share = editShare('place')
+  expect(
+    share,
+    `For each note put down, each idle note costs ${pct(share)} of a full redraw of that note `
+      + `(budget ${pct(BUDGET.placeShare)}). Something re-renders or walks the whole board when a shape is `
+      + 'added: look for a selector over every shape in ShapeLayer, or a placement search that is not bounded.',
+  ).toBeLessThan(BUDGET.placeShare)
+})

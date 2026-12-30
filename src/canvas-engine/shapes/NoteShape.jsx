@@ -67,7 +67,7 @@ function resolveNoteDisplayHtml(props, variant) {
   const src = props.content ?? props.text ?? ''
   if (!src) return null
   if (hasMarkdown(src)) {
-    let html = normalizeRichHtml(markdownToSafeHtml(src))
+    let html = normalizeRichHtml(markdownToSafeHtml(src, { taskLists: !isStickyVariant(variant) }))
     if (isStickyVariant(variant)) html = stripToStickyHtml(html, { authored: false })
     return stripInterBlockWhitespace(html) || null
   }

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it } from 'vitest'
 import { initVault } from '../src/commands/init.js'
 import { vaultPaths } from '../src/lib/paths.js'
+import { renameBoard } from '../src/storage/store.js'
 import { createJobRunner } from '../src/runtime/job-runner.js'
 import {
   checkInCardOps,
@@ -126,6 +127,45 @@ describe('check_in tool', () => {
     expect(cancel.confirm).toMatch(/Cancelled.*print shop/)
     expect((await runCheckInTool({ action: 'list' }, opts)).checkIns).toEqual([])
     expect(await takeDueCheckIns(t.vault, new Date('2026-11-21T06:00:00Z'))).toEqual([])
+  })
+
+  it('calls the default home board Inbox in confirmations and fired notices, while respecting a renamed Inbox', async () => {
+    const t = await vault()
+    const set = await runCheckInTool(
+      { action: 'set', at: '3', words: 'review the sketches' },
+      { vaultRoot: t.vault, surfaceId: 'home', now: MORNING, zone: ZONE, ctx: t.ctx },
+    )
+    expect(set.ok).toBe(true)
+    expect(set.checkIn.board).toBe('Inbox')
+    expect(set.confirm).toContain('on “Inbox”')
+
+    // Even a legacy check-in stored with boardTitle: "Home" announces as Inbox when it fires.
+    await writeVaultCheckIns(t.vault, [{
+      id: 'ci_legacy',
+      dueAt: '2026-11-20T17:00:00.000Z',
+      timezone: ZONE,
+      surfaceId: 'home',
+      boardTitle: 'Home',
+      words: 'check legacy reminder',
+    }])
+    const events = eventsStub()
+    const { r } = await runner(t, { now: MORNING, events })
+    await r.start()
+    await r.scanSchedules()
+    const ready = events.seen.find((e) => e.type === 'job_ready')
+    expect(ready).toMatchObject({ surfaceId: 'home', boardTitle: 'Inbox', href: '/home' })
+    expect(checkInNotificationText(ready).body).toContain('check legacy reminder — on Inbox')
+    expect(inAppCheckInNotice(ready, { desktop: false, focused: true }).body).toContain('— on Inbox')
+    expect(desktopJobNotification(ready, { focused: false }).body).toContain('— on Inbox')
+
+    // Renaming Inbox preserves the custom board name.
+    await renameBoard(t.vault, { kind: 'home', id: 'home', title: 'Studio Inbox' }, t.ctx)
+    const renamed = await runCheckInTool(
+      { action: 'set', at: '3', words: 'check the kiln' },
+      { vaultRoot: t.vault, surfaceId: 'home', now: MORNING, zone: ZONE, ctx: t.ctx },
+    )
+    expect(renamed.checkIn.board).toBe('Studio Inbox')
+    expect(renamed.confirm).toContain('on “Studio Inbox”')
   })
 
   it('survives a recipe write to the same file', async () => {

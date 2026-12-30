@@ -17,6 +17,7 @@ import {
   unionRects,
 } from '../../server/agent-v2/tools/placement/geometry.js'
 import { findLandingSpot } from '../../server/agent-v2/tools/placement/findLandingSpot.js'
+import { displayInboxTitle } from '../lib/home-board.js'
 
 export function splitJobOps(ops = []) {
   const additions = []
@@ -65,6 +66,13 @@ function isCheckIn(event) {
   return event?.jobType === 'check-in'
 }
 
+function eventBoardLabel(event) {
+  if (event?.surfaceId === 'home' || (!event?.surfaceId && event?.href === '/home')) {
+    return displayInboxTitle(event?.boardTitle)
+  }
+  return String(event?.boardTitle || '').trim()
+}
+
 /**
  * A one-off check-in the person set with Em: their words, the time, the board.
  * "Check-in · 3:00 PM" / "call the print shop — on Friday list". A late one
@@ -73,7 +81,7 @@ function isCheckIn(event) {
 export function checkInNotificationText(event) {
   const info = event?.checkIn || {}
   const words = String(info.words || event?.title || '').trim()
-  const board = String(event?.boardTitle || '').trim()
+  const board = eventBoardLabel(event)
   const due = String(info.dueText || '').trim()
   const lines = [board ? `${words} — on ${board}` : words]
   if (info.late) lines.push(String(info.late))
@@ -110,7 +118,7 @@ function scheduledLine(arrival, here) {
   const name = `${arrival.preview ? '' : 'scheduled '}${subject(arrival)}`
   if (arrival.state === 'failed') return { text: `Your ${name} couldn't finish.`, action: here ? null : 'open' }
   if (arrival.state === 'placed') return { text: `Your ${name} is on the board.`, action: placedAction(arrival) }
-  if (!here) return { text: `Your ${name} is ready on ${arrival.boardTitle || 'another board'}.`, action: 'open' }
+  if (!here) return { text: `Your ${name} is ready on ${eventBoardLabel(arrival) || 'another board'}.`, action: 'open' }
   return { text: `Your ${name} is ready.`, action: null }
 }
 
@@ -128,7 +136,7 @@ function captureLine(arrival, here) {
   const Noun = noun.startsWith('page') ? 'Page captures' : noun
   if (arrival.state === 'failed') return { text: `The ${noun} couldn't land.`, action: here ? null : 'open' }
   if (arrival.state === 'placed') return { text: `The ${noun} are on the board.`, action: placedAction(arrival) }
-  if (!here) return { text: `${Noun} are ready on ${arrival.boardTitle || 'another board'}.`, action: 'open' }
+  if (!here) return { text: `${Noun} are ready on ${eventBoardLabel(arrival) || 'another board'}.`, action: 'open' }
   return { text: `${Noun} are ready.`, action: null }
 }
 
@@ -145,7 +153,7 @@ export function arrivalLine(arrival, currentSurface) {
     return { text: `Your research on ${subject(arrival)} is on the board.`, action: placedAction(arrival) }
   }
   if (!here) {
-    return { text: `Your research on ${subject(arrival)} is ready on ${arrival.boardTitle || 'another board'}.`, action: 'open' }
+    return { text: `Your research on ${subject(arrival)} is ready on ${eventBoardLabel(arrival) || 'another board'}.`, action: 'open' }
   }
   return { text: `Your research on ${subject(arrival)} is ready.`, action: null }
 }
@@ -343,7 +351,7 @@ export function upsertArrival(arrivals, next) {
 export function readyNotificationText(event) {
   if (isCheckIn(event)) return checkInNotificationText(event)
   const title = String(event?.title || event?.topic || 'Your research').trim()
-  const board = String(event?.boardTitle || '').trim()
+  const board = eventBoardLabel(event)
   return {
     title: isScheduled(event) ? 'Scheduled update ready' : 'Research ready',
     body: board ? `“${title}” is ready on ${board}.` : `“${title}” is ready.`,
